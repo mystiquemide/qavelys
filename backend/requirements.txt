@@ -1,4 +1,4 @@
-boto3==1.43.58
+boto3==1.43.59
 fastapi==0.140.13
 genblaze==0.4.5
 genblaze-nvidia==0.3.3
