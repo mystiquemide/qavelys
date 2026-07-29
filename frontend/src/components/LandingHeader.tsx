@@ -11,7 +11,7 @@ type Props = {
 }
 
 /**
- * L1 Nav — Good Fella structure adapted for Qavelys.
+ * Landing navigation.
  *
  * Reference (good-fella.com HeaderClient):
  * - fixed inset-x-0 top-0, transparent over the page
@@ -87,7 +87,7 @@ export function LandingHeader({ health, onRetryHealth }: Props) {
 
   return (
     <>
-      {/* Dim layer when menu open — Good Fella uses fixed overlay */}
+      {/* Dim the page while the menu is open. */}
       <div
         className={[
           'fixed inset-0 z-[40] bg-fg/30 transition-opacity duration-500 ease-out',
@@ -116,7 +116,7 @@ export function LandingHeader({ health, onRetryHealth }: Props) {
           }}
         >
           <div className="grid grid-cols-2 items-center px-4 py-4 sm:px-6 lg:grid-cols-3 lg:px-10 lg:py-5">
-            {/* LEFT — mark + wordmark */}
+            {/* Brand mark and wordmark */}
             <div className="justify-self-start">
               <Link
                 to="/"
@@ -131,7 +131,7 @@ export function LandingHeader({ health, onRetryHealth }: Props) {
               </Link>
             </div>
 
-            {/* CENTER (desktop) / RIGHT (mobile) — Menu toggle */}
+            {/* Responsive menu toggle */}
             <div className="justify-self-end lg:justify-self-center">
               <button
                 type="button"
@@ -177,7 +177,7 @@ export function LandingHeader({ health, onRetryHealth }: Props) {
               </button>
             </div>
 
-            {/* RIGHT — brand CTA (desktop only), Good Fella headerCta */}
+            {/* Desktop call to action */}
             <div className="hidden justify-self-end lg:block">
               <Link
                 to="/studio"
@@ -189,7 +189,7 @@ export function LandingHeader({ health, onRetryHealth }: Props) {
           </div>
         </div>
 
-        {/* Flyout — links live here, not in the bar */}
+        {/* Navigation flyout */}
         <div
           className={[
             'mx-auto w-full max-w-[1600px] overflow-hidden transition-[grid-template-rows] duration-500 ease-[var(--ease-power3-in-out)]',
@@ -233,7 +233,7 @@ export function LandingHeader({ health, onRetryHealth }: Props) {
                     </button>
                   ))}
                   <a
-                    href={`/judge/${VERIFIED_PROOF.runId}`}
+                    href={`/reports/${VERIFIED_PROOF.runId}`}
                     onClick={close}
                     className="py-2 text-left text-3xl font-medium tracking-tight text-fg transition-colors duration-300 hover:text-brand sm:text-4xl"
                   >

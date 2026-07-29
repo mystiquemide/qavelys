@@ -4,7 +4,7 @@ from html import escape
 from urllib.parse import quote
 
 
-def render_judge_page(
+def render_report_page(
     receipt: dict[str, object],
     verification: dict[str, object],
     *,
@@ -23,7 +23,7 @@ def render_judge_page(
     checks = _mapping(verification.get("checks"))
     verified = verification.get("verified") is True
 
-    asset_path = f"/assets/{quote(asset_key, safe='/')}"
+    asset_path = f"/api/assets/{quote(asset_key, safe='/')}"
     curl_command = f"curl -i {public_base_url.rstrip('/')}{asset_path}"
     reject_rows = _reject_rows(rejects)
     check_rows = "".join(

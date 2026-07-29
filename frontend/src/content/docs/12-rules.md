@@ -48,7 +48,7 @@ Keep prompts below provider limits. Qavelys normalizes whitespace and caps refin
 
 Qavelys generates the configured number of candidates. Every candidate is validated. One passing candidate is promoted, and non-winners are stored under `rejects/{run_id}/`.
 
-More candidates improve choice but increase generation cost and runtime. Use two for the demo unless a rule has a measured reason to use more.
+More candidates improve choice but increase generation cost and runtime. Use two by default unless a rule has a measured reason to use more.
 
 ## Validate changes
 

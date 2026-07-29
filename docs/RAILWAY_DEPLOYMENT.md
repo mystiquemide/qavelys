@@ -73,7 +73,7 @@ B2 hits do not consume provider quota.
 
 Railway compute usage is separate from provider quota. Check workspace usage and
 configure a billing limit in Railway before leaving the service running beyond
-the hackathon demo window.
+the required service window.
 
 ## Rollback
 

@@ -39,7 +39,7 @@ Only B2 misses claim a generation slot. Stored-object hits bypass these limits.
 ```bash
 curl -i \
   -H "Authorization: Bearer ${QAVELYS_ACCESS_CODE}" \
-  "https://origin.example/assets/demo/unique.png"
+  "https://origin.example/assets/product/unique.png"
 ```
 
 On `429`, wait the number of seconds in `Retry-After`.

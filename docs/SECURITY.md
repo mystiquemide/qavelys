@@ -4,7 +4,7 @@ Audit date: 2026-07-29
 
 ## Passed Checks
 
-- 43 backend tests pass from the repository root.
+- The backend and QA CLI test suites pass from the repository root.
 - Bandit reports no findings in `backend/app` or `backend/scripts`.
 - `pip check` reports a consistent dependency graph.
 - Tracked-file credential pattern scan reports no secrets.

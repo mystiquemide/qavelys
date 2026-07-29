@@ -1,5 +1,5 @@
 /**
- * Extra proof captures for submission (HIT cache check UI).
+ * Product captures for the B2 HIT cache-check interface.
  * Run with: npx playwright test e2e/proof-shots.spec.ts --project=desktop
  */
 import { expect, test } from '@playwright/test'

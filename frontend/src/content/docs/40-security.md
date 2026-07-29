@@ -42,7 +42,7 @@ Asset keys are restricted before storage and provider calls. Query limits are bo
 
 ## Authentication boundaries
 
-The bearer code protects generation only. It does not protect public receipts, reports, health, history, or stored-asset reads. Do not put confidential prompts or customer data into the public demo.
+The bearer code protects generation only. It does not protect public receipts, reports, health, history, or stored-asset reads. Do not put confidential prompts or customer data into a public deployment.
 
 ## Hash claims
 
@@ -50,7 +50,7 @@ SHA-256 checks detect changed stored bytes. They do not prove who created an ass
 
 ## Operational recommendations
 
-1. Rotate all secrets after the hackathon.
+1. Rotate secrets on a regular schedule and after any suspected exposure.
 2. Use a bucket-scoped B2 key with only required capabilities.
 3. Keep one process for the current quota semantics.
 4. Add edge identity and distributed rate limiting before broad public access.

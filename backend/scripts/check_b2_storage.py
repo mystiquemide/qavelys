@@ -11,10 +11,10 @@ def main() -> None:
     storage = B2StorageClient()
     body = f"B2 storage check at {datetime.now(UTC).isoformat()}".encode()
     digest = hashlib.sha256(body).hexdigest()
-    key = f"_checks/task3/{uuid4().hex}.txt"
+    key = f"_checks/storage/{uuid4().hex}.txt"
     metadata = {
         "sha256": digest,
-        "checkpoint": "task3",
+        "check": "b2-storage",
     }
 
     written = storage.put_object(
@@ -25,7 +25,7 @@ def main() -> None:
     )
     inspected = storage.head_object(key)
     loaded = storage.get_object(key)
-    listed = storage.list_prefix("_checks/task3/")
+    listed = storage.list_prefix("_checks/storage/")
 
     if inspected is None or loaded is None:
         raise RuntimeError("Live B2 fixture was not readable after upload")

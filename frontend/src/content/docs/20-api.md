@@ -22,7 +22,7 @@ Checks `final/{key}` in B2. A hit returns stored media. A miss authenticates, ap
 curl --fail-with-body \
   -H "Authorization: Bearer ${QAVELYS_ACCESS_CODE}" \
   -D - \
-  "https://origin.example/assets/demo/example.png"
+  "https://origin.example/assets/product/example.png"
 ```
 
 | Input | Required | Description |
@@ -42,7 +42,7 @@ Reads B2 without generating. No authentication is required.
 
 ```bash
 curl --fail-with-body -D - \
-  "https://origin.example/api/assets/demo/example.png"
+  "https://origin.example/api/assets/product/example.png"
 ```
 
 Success returns media bytes with `X-Origin-Read-Only: true`. A missing final object returns `404`.
@@ -88,7 +88,7 @@ Check the top-level `verified` boolean and each named check. HTTP `200` means th
 
 ## Open a run report
 
-`GET /judge/{run_id}`
+`GET /reports/{run_id}`
 
 Returns server-rendered HTML with the asset, provider evidence, B2 paths, hashes, and verification state.
 
@@ -168,4 +168,4 @@ var receipt = await response.Content.ReadAsStringAsync();
 
 ## Caching
 
-Asset responses currently send `Cache-Control: no-store` so the demo visibly proves B2 hit behavior instead of a browser cache hit. Add edge caching only after preserving the evidence headers and invalidation behavior.
+Asset responses currently send `Cache-Control: no-store` so each request reaches Qavelys and preserves B2 hit evidence. Add edge caching only after preserving the evidence headers and invalidation behavior.

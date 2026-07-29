@@ -57,11 +57,11 @@ This design keeps completed evidence durable across restarts.
 
 The current Docker image requires a Linux Python runtime and native Python dependencies. Cloudflare Workers alone cannot run this image. Cloudflare Containers can route a Worker to the image on the Workers Paid plan.
 
-A single named container preserves the process-local lock and quota semantics used by the demo. Broader scale requires a distributed limiter and coordination layer.
+A single named container preserves the process-local lock and quota semantics used by the current service. Broader scale requires a distributed limiter and coordination layer.
 
 ## Tradeoffs
 
-- `Cache-Control: no-store` makes B2 behavior visible in demonstrations but gives up browser and edge caching.
+- `Cache-Control: no-store` preserves B2 request evidence but gives up browser and edge caching.
 - Public receipts improve reviewability but can expose non-secret prompts.
 - A shared access code is simple for reviewers but does not provide per-user identity.
-- Deterministic quality checks are explainable but do not judge subjective visual quality.
+- Deterministic quality checks are explainable but do not assess subjective visual quality.

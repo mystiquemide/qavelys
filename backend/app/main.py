@@ -7,11 +7,10 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.requests import Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from app.config import PROJECT_ROOT, get_settings
 from app.generation import MediaGenerationError
-from app.judge import render_judge_page
 from app.origin import (
     GenerationRateLimitExceeded,
     InvalidRunId,
@@ -22,6 +21,7 @@ from app.origin import (
     StoredAssetNotFound,
     get_origin_service,
 )
+from app.report import render_report_page
 from app.rules import InvalidAssetKey, RuleConfigurationError
 from app.storage import B2StorageError
 
@@ -235,8 +235,8 @@ def verify_run(
         raise HTTPException(status_code=502, detail="B2 storage request failed") from exc
 
 
-@app.get("/judge/{run_id}", response_class=HTMLResponse)
-def judge_run(
+@app.get("/reports/{run_id}", response_class=HTMLResponse)
+def report_run(
     run_id: str,
     service: OriginService = Depends(get_origin_service),
 ) -> HTMLResponse:
@@ -252,13 +252,18 @@ def judge_run(
 
     settings = get_settings()
     return HTMLResponse(
-        render_judge_page(
+        render_report_page(
             receipt,
             verification,
             public_base_url=settings.origin_public_base_url,
             bucket=settings.backblaze_b2_bucket,
         )
     )
+
+
+@app.get("/judge/{run_id}", include_in_schema=False)
+def legacy_report_route(run_id: str) -> RedirectResponse:
+    return RedirectResponse(url=f"/reports/{run_id}", status_code=308)
 
 
 @app.get("/health")
@@ -300,7 +305,14 @@ def health() -> dict[str, object]:
 @app.get("/{frontend_path:path}", include_in_schema=False)
 def frontend_app(request: Request, frontend_path: str) -> Response:
     """Serve the production SPA while leaving API routes to FastAPI."""
-    reserved_prefixes = ("api/", "assets/", "judge/", "health", "openapi.json")
+    reserved_prefixes = (
+        "api/",
+        "assets/",
+        "reports/",
+        "judge/",
+        "health",
+        "openapi.json",
+    )
     if frontend_path.startswith(reserved_prefixes):
         raise HTTPException(status_code=404, detail="API route not found")
 

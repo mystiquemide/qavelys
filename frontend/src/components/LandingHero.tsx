@@ -9,7 +9,7 @@ type Props = {
 }
 
 /**
- * L2 Hero — SR-71 section only.
+ * Landing hero.
  *
  * Exact copy:
  * - Label: Generative media origin

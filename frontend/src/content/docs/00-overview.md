@@ -36,7 +36,7 @@ The same key becomes an ordinary B2 hit on every later request.
 
 Qavelys is not a complete S3 protocol proxy. It exposes a focused HTTP asset origin at `GET /assets/{key}`. It does not implement AWS Signature Version 4, bucket operations, multipart upload, user accounts, SDKs, a database, or a background queue.
 
-The service uses one application process for the hackathon deployment. Rate counters and per-key locks are process-local. Completed state is durable because receipts and media live in B2.
+The current service uses one application process. Rate counters and per-key locks are process-local. Completed state is durable because receipts and media live in B2.
 
 ## Request lifecycle
 

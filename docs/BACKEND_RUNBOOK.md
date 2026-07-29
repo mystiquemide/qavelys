@@ -74,7 +74,7 @@ quota:
 PYTHONPATH=backend .venv/bin/python backend/scripts/check_origin_endpoint.py
 ```
 
-The B2 adapter check writes one small object under `_checks/task3/`:
+The B2 adapter check writes one small object under `_checks/storage/`:
 
 ```bash
 PYTHONPATH=backend .venv/bin/python backend/scripts/check_b2_storage.py
@@ -90,7 +90,7 @@ PYTHONPATH=backend .venv/bin/python backend/scripts/check_b2_storage.py
 | `GET /api/runs?limit=20` | Recent success and failure receipt summaries |
 | `GET /api/runs/{run_id}` | Canonical receipt body |
 | `GET /api/verify/{run_id}` | Recomputed receipt and artifact checks |
-| `GET /judge/{run_id}` | Existing server-rendered evidence page |
+| `GET /reports/{run_id}` | Server-rendered run report |
 | `GET /api/docs` | FastAPI OpenAPI explorer |
 | `GET /openapi.json` | Machine-readable API schema |
 
@@ -113,7 +113,7 @@ Only B2 misses count toward these limits:
 
 Rate-limit responses include `Retry-After` and
 `X-Origin-Rate-Limit-Scope`. Counters are process-local and reset on restart.
-Keep one application worker for the demo and add a trusted edge rate limiter
+Keep one application worker for the current deployment and add a trusted edge rate limiter
 before broader public use.
 
 When a trusted proxy supplies client identity, set
@@ -144,12 +144,12 @@ for the exact hide and delete behavior.
 - Run the service from the repository root unless `ORIGIN_RULES_PATH` is an
   absolute path.
 - The generation rate limiter and per-key locks are process-local. Use one
-  worker for the demo.
+  worker until distributed coordination is configured.
 - Rotate the production generation token if it is shared beyond intended
   reviewers.
 - The API has no user authentication. Restrict network access or add an
   authentication gateway before accepting untrusted public traffic.
-- Run receipts include prompts for judge-visible provenance. Do not send
+- Public run receipts include prompt provenance. Do not send
   confidential prompts to a public deployment.
 - B2 is the state store. Restarting the API does not lose completed runs.
 - A request that already has a final B2 object does not call Groq or NVIDIA.

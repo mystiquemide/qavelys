@@ -3,7 +3,7 @@ import { TextLink } from './TextLink'
 import { VERIFIED_PROOF } from '../config/proof'
 
 /**
- * L5 Footer CTA — SR-71 section only.
+ * Landing footer call to action.
  *
  * Exact intent:
  * - Headline + one line of product copy
@@ -39,7 +39,7 @@ export function LandingFooterCta() {
             <PrimaryButton to="/studio" data-testid="cta-open-studio">
               Open origin studio
             </PrimaryButton>
-            <TextLink href={`/judge/${VERIFIED_PROOF.runId}`}>
+            <TextLink href={`/reports/${VERIFIED_PROOF.runId}`}>
               Open run report
             </TextLink>
           </div>

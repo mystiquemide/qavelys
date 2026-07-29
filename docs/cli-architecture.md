@@ -37,7 +37,7 @@
 | `GET /api/runs` | Read-only |
 | `GET /api/runs/{run_id}` | Read-only |
 | `GET /api/verify/{run_id}` | Read-only integrity recomputation |
-| `GET /judge/{run_id}` | Read-only HTML report |
+| `GET /reports/{run_id}` | Read-only HTML report |
 | `GET /assets/{key}` | May generate and spend provider quota on a B2 miss |
 
 The CLI must not call `/assets/{key}` by default. The verified proof flow uses

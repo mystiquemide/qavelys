@@ -36,6 +36,7 @@ const API_PREFIXES = [
   '/assets/',
   '/api/',
   '/judge/',
+  '/reports/',
   '/openapi.json',
 ]
 

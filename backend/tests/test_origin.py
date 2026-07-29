@@ -597,24 +597,28 @@ def test_verification_detects_tampered_manifest_and_reject() -> None:
     assert reject_tampered["checks"]["rejects"] is False
 
 
-def test_judge_page_renders_verified_run_evidence() -> None:
+def test_report_page_renders_verified_run_evidence() -> None:
     storage = MemoryStorage()
     service = OriginService(storage, _rule_engine(), DeterministicImageGenerator())
     app.dependency_overrides[get_origin_service] = lambda: service
     client = TestClient(app)
 
     try:
-        generated = client.get("/assets/demo/judge.png")
+        generated = client.get("/assets/demo/report.png")
         run_id = generated.headers["x-origin-run-id"]
-        page = client.get(f"/judge/{run_id}")
+        page = client.get(f"/reports/{run_id}")
+        legacy = client.get(f"/judge/{run_id}", follow_redirects=False)
     finally:
         app.dependency_overrides.clear()
 
     assert page.status_code == 200
     assert "VERIFIED" in page.text
-    assert "final/demo/judge.png" in page.text
+    assert "final/demo/report.png" in page.text
+    assert f"/api/assets/demo/report.png" in page.text
     assert run_id in page.text
     assert "Copy curl" in page.text
+    assert legacy.status_code == 308
+    assert legacy.headers["location"] == f"/reports/{run_id}"
 
 
 class FailingGenerator:

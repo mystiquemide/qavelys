@@ -1,7 +1,7 @@
 /**
  * Verified seed run from the backend handoff.
  * Used for first-paint proof without inventing metrics.
- * Values match docs/FRONTEND_HANDOFF.md (complete proof run).
+ * Values match the verified production receipt.
  */
 export const VERIFIED_PROOF = {
   assetKey: 'demo/curl-e2e-fixed-20260729112509.png',

@@ -48,4 +48,4 @@ while generation requires the bearer code and stays behind miss-only quotas.
 
 Render can put the service to sleep after 15 minutes without inbound traffic.
 The first request after sleep can take about one minute. Call `/health` before a
-live demo so the service is awake.
+planned use so the service is awake.

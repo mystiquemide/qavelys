@@ -212,7 +212,7 @@ export function Receipt({ runId, health, onRetryHealth }: Props) {
           </Link>
           {runId && (
             <a
-              href={`/judge/${runId}`}
+              href={`/reports/${runId}`}
               className="inline-flex min-h-11 items-center font-medium text-fg-muted hover:text-fg"
             >
               Open run report

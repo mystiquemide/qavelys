@@ -65,7 +65,7 @@ npm run dev
 
 Open `http://127.0.0.1:5173`. The Vite server proxies API routes to port `8000`.
 
-## 5. Check the safe demo path
+## 5. Check the read-only path
 
 1. Open the landing page.
 2. Open **Studio**.

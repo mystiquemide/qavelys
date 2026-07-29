@@ -1,77 +1,70 @@
-# Architecture: Qavelys
+# Qavelys Architecture
 
-## 1. Locked V1 Scope
+## Scope
 
-Qavelys V1 is a public origin endpoint backed by Backblaze B2, not a full signed S3 proxy.
+Qavelys is an HTTP generative media origin backed by Backblaze B2. It is not a
+complete signed S3 proxy.
 
-Core flow:
-
-1. Browser requests `/assets/{key}`.
-2. Backend normalizes and validates `{key}`.
-3. Backend checks B2 for `final/{key}`.
-4. If found, backend serves or redirects to the B2-backed object and records a cache hit.
-5. If missing, backend resolves a generation rule from `rules.json`.
-6. Backend starts one idempotent run for that key.
-7. Groq refines the rule prompt, with a bounded fallback to the original prompt.
-8. Genblaze generates candidates with NVIDIA NIM.
-9. Quality gate promotes one candidate and rejects the rest.
-10. Backend writes source records and all generation artifacts to B2.
-11. `/api/verify/{run_id}` verifies the stored proof.
-
-Full S3 signature compatibility is stretch only. The hackathon score comes from B2 orchestration, Genblaze usage, production proof, and a clear demo.
-
-## 2. System Components
-
-| Component | Responsibility | V1 Technology |
-|---|---|---|
-| Origin API | Handles `/assets/{key}`, miss/hit logic, response shaping | FastAPI |
-| B2 Storage Adapter | B2 S3-compatible `HEAD`, `GET`, `PUT`, metadata, listing | `boto3` S3 client |
-| Rule Engine | Maps requested key to generation intent | JSON rules file |
-| Prompt Refiner | Refines image prompts and falls back without blocking generation | Groq SDK |
-| Run Store | Tracks active/completed runs without a DB | B2 receipts plus in-memory locks |
-| Genblaze Pipeline Adapter | Runs media generation workflow | Genblaze Python SDK |
-| Quality Gate | Scores candidates and selects final output | Deterministic checks plus optional model check |
-| Judge Proof API | Shows independent proof for a run | FastAPI HTML/JSON |
-| Demo UI | Broken-to-generated site and proof rail | Static HTML or lightweight React |
-
-## 3. Request Flow
-
-```text
-GET /assets/product/hero.png
-  |
-  v
-normalize key
-  |
-  v
-B2 HEAD final/product/hero.png
-  |
-  +-- HIT --> return final object + X-Origin-Cache: HIT
-  |
-  +-- MISS
-        |
-        v
-      rules.json lookup
-        |
-        v
-      acquire key lock
-        |
-        v
-      Groq refine prompt
-        |
-        v
-      Genblaze generate candidates
-        |
-        v
-      quality gate
-        |
-        v
-      B2 PUT sources/final/rejects/manifests/receipts
-        |
-        v
-      return generated final object + X-Origin-Cache: MISS-GENERATED
+```mermaid
+flowchart LR
+    Client[Application or Studio] --> API[FastAPI origin]
+    API --> Lookup{final/key in B2?}
+    Lookup -->|HIT| Serve[Serve stored media]
+    Lookup -->|MISS| Auth[Auth, quotas, key lock]
+    Auth --> Rules[rules.json]
+    Rules --> Groq[Groq prompt refinement]
+    Groq --> Genblaze[Genblaze pipeline]
+    Genblaze --> Nvidia[NVIDIA NIM]
+    Nvidia --> Gate[Deterministic quality gate]
+    Gate --> Writes[B2 artifact writes]
+    Writes --> Verify[Receipt verification]
+    Verify --> Serve
 ```
 
-## 4. B2 Object Layout
+## Components
+
+| Component | Responsibility | Technology |
+|---|---|---|
+| Origin API | Request validation, miss/hit flow, auth, quotas, responses | FastAPI |
+| Storage adapter | B2 `HEAD`, `GET`, `PUT`, metadata, and listing | `boto3` |
+| Rule engine | Maps allowed keys to generation intent | JSON rules |
+| Prompt refiner | Bounded prompt refinement with fallback | Groq SDK |
+| Generation pipeline | Candidate generation and manifest output | Genblaze |
+| Image provider | Generates image candidates | NVIDIA NIM |
+| Quality gate | Validates media and selects one candidate | Pillow and deterministic checks |
+| Run store | Persists completed and failed state | B2 receipts |
+| Origin Studio | Generation, cache inspection, history, and receipts | React and TypeScript |
+| QA CLI | Local and production release verification | Python |
+
+## Request Sequence
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant Q as Qavelys
+    participant B as Backblaze B2
+    participant G as Groq
+    participant P as Genblaze and NVIDIA
+
+    C->>Q: GET /assets/{key}
+    Q->>B: HEAD final/{key}
+    alt object exists
+        B-->>Q: object metadata
+        Q->>B: GET final/{key}
+        Q-->>C: 200 HIT
+    else object missing
+        Q->>Q: authenticate, quota, lock, rules
+        Q->>G: refine bounded prompt
+        G-->>Q: refined prompt or fallback
+        Q->>P: generate candidates
+        P-->>B: native Genblaze assets and manifest
+        Q->>B: read and validate candidates
+        Q->>B: write sources, reject, final, receipt
+        Q-->>C: 200 MISS-GENERATED
+    end
+```
+
+## B2 Object Layout
 
 ```text
 sources/{run_id}/input.json
@@ -85,189 +78,84 @@ genblaze/runs/origin/{date}/{run_id}/manifest.json
 genblaze/runs/origin/{date}/{run_id}/assets/{asset_id}.{ext}
 ```
 
-The `genblaze/` hierarchy is written by Genblaze's native
-`ObjectStorageSink` using `KeyStrategy.HIERARCHICAL`. The origin then reads
-the hash-verified candidate from B2 and promotes a copy to `final/{asset_key}`.
+Genblaze writes its hierarchy through `ObjectStorageSink` with
+`KeyStrategy.HIERARCHICAL`. Qavelys reads candidates back from B2, verifies
+their hashes and media properties, then promotes the selected candidate to
+`final/{asset_key}`.
 
-Required metadata on final objects:
+## Receipt Contract
 
-| Metadata Key | Value |
-|---|---|
-| `x-amz-meta-run-id` | Origin run id |
-| `x-amz-meta-asset-key` | Original requested key |
-| `x-amz-meta-receipt-sha256` | SHA-256 of receipt JSON |
-| `x-amz-meta-asset-sha256` | SHA-256 of final asset bytes |
-| `x-amz-meta-rule-sha256` | SHA-256 of matched rule |
-| `x-amz-meta-origin-status` | `final` |
-| `x-amz-meta-genblaze-provider` | Genblaze provider adapter |
-| `x-amz-meta-genblaze-model` | Provider model slug |
-| `x-amz-meta-genblaze-manifest-key` | Native Genblaze B2 manifest key |
-| `x-amz-meta-genblaze-manifest-sha256` | Canonical Genblaze manifest hash |
-| `x-amz-meta-prompt-provider` | `groq` when refinement was attempted |
-| `x-amz-meta-prompt-model` | Groq model slug |
-| `x-amz-meta-prompt-refinement-status` | `refined`, `fallback`, or `disabled` |
+A completed receipt links:
 
-## 5. Rule Schema
+- requested asset key and matched rule hash
+- original and refined prompt provenance
+- Groq and image provider metadata
+- Genblaze manifest key and canonical hash
+- final B2 key and asset SHA-256
+- rejected candidate keys, hashes, and decisions
+- source-record keys and hashes
 
-```json
-{
-  "rules": [
-    {
-      "id": "product-hero",
-      "match": "product/*.png",
-      "media_type": "image/png",
-      "prompt_template": "Create a clean product hero image for {key}. Style: crisp studio lighting, practical ecommerce composition.",
-      "providers": ["nvidia"],
-      "candidate_count": 2,
-      "quality": {
-        "min_width": 1024,
-        "min_height": 576,
-        "max_bytes": 5000000,
-        "required_format": "png"
-      }
-    }
-  ]
-}
-```
+The receipt SHA-256 is stored in B2 object metadata and on the final object,
+outside the canonical body, which avoids a self-referential hash.
 
-V1 uses anchored glob matching with `*`, `**`, and `?`. A single `*` never
-crosses a path separator. Regex matching and character-class globs are not
-needed before submission.
+`GET /api/verify/{run_id}` recomputes nine checks:
 
-Asset keys are accepted only when every path segment is explicit and the key
-starts with an allowlisted prefix. Absolute paths, empty segments, `.`, `..`,
-backslashes, null bytes, and control characters are rejected rather than
-rewritten.
+1. Receipt metadata hash
+2. Receipt JSON validity
+3. Run ID consistency
+4. Final object presence
+5. Final object hash
+6. Final-to-receipt link
+7. Genblaze manifest hash
+8. Reject hashes
+9. Source hashes
 
-## 6. Receipt Schema
+## API Boundaries
 
-```json
-{
-  "schema_version": "1.0",
-  "run_id": "run_20260729_abc123",
-  "asset_key": "product/hero.png",
-  "status": "completed",
-  "rule": {
-    "id": "product-hero",
-    "sha256": "...",
-    "prompt": "Original rendered rule prompt"
-  },
-  "prompt_refinement": {
-    "provider": "groq",
-    "model": "llama-3.3-70b-versatile",
-    "status": "refined",
-    "original_prompt": "...",
-    "generation_prompt": "...",
-    "request_id": "...",
-    "prompt_tokens": 100,
-    "completion_tokens": 80,
-    "error_type": ""
-  },
-  "genblaze": {
-    "provider": "nvidia-image",
-    "model": "black-forest-labs/flux.2-klein-4b",
-    "manifest_key": "genblaze/runs/origin/2026-07-29/run_.../manifest.json",
-    "manifest_sha256": "..."
-  },
-  "b2": {
-    "sources": [
-      {"key": "sources/run_20260729_abc123/input.json", "sha256": "..."},
-      {"key": "sources/run_20260729_abc123/rule.json", "sha256": "..."}
-    ],
-    "final_key": "final/product/hero.png",
-    "rejects": [
-      {"key": "rejects/run_20260729_abc123/candidate_1.png", "sha256": "..."}
-    ],
-    "receipt_key": "receipts/run_20260729_abc123.json"
-  },
-  "quality_gate": {
-    "winner_candidate_id": "candidate_2",
-    "rejected": [
-      {
-        "candidate_id": "candidate_1",
-        "reasons": ["not_selected"]
-      }
-    ]
-  },
-  "hashes": {
-    "asset_sha256": "..."
-  }
-}
-```
-
-The receipt SHA-256 is stored outside the canonical receipt body in B2 object
-metadata and on the final object. This avoids a self-referential hash.
-
-## 7. API Contract
-
-| Endpoint | Method | Purpose |
+| Endpoint | Access | Behavior |
 |---|---|---|
-| `/assets/{key:path}` | `GET` | Serve existing B2 final object or generate on miss |
-| `/api/runs?limit=20` | `GET` | List recent success and failure receipts from B2 |
-| `/api/runs/{run_id}` | `GET` | Return receipt JSON |
-| `/api/verify/{run_id}` | `GET` | Recompute and verify receipt/object hashes |
-| `/judge/{run_id}` | `GET` | Human-readable proof page |
-| `/health` | `GET` | Env and dependency status without secrets |
+| `/assets/{key}` | Bearer code when auth is enabled | Return B2 hit or generate on miss |
+| `/api/assets/{key}` | Public read-only | Return stored media, never generate |
+| `/api/runs` | Public read-only | List B2-backed receipt summaries |
+| `/api/runs/{run_id}` | Public read-only | Return canonical receipt |
+| `/api/verify/{run_id}` | Public read-only | Recompute artifact integrity |
+| `/reports/{run_id}` | Public read-only | Render a human-readable report |
+| `/health` | Public read-only | Return minimal service readiness |
 
-Response headers for `/assets/{key}`:
+The legacy `/judge/{run_id}` path redirects to `/reports/{run_id}` for existing
+links.
 
-| Header | Values |
-|---|---|
-| `X-Origin-Cache` | `HIT`, `MISS-GENERATED` |
-| `X-Origin-Run-Id` | run id |
-| `X-Origin-Receipt` | `/api/runs/{run_id}` |
-| `Cache-Control` | `no-store` during demo to avoid browser-cache confusion |
+## Concurrency and Quotas
 
-## 8. Idempotency and Concurrency
+- A normalized key has one active in-process lock.
+- Concurrent requests for the same missing key wait for the active run and then
+  return the stored object as `HIT`.
+- Idle locks are removed from the registry.
+- Per-client hourly, global minute, and global daily quotas apply only to B2
+  misses.
+- B2 hits bypass generation quotas.
 
-- Normalize each requested key into one lock key.
-- Only one active generation run may exist per normalized key.
-- Concurrent duplicate requests wait for the active per-key generation, then return the stored B2 object as `HIT`.
-- `receipts/by-key/{safe_asset_key}.json` points to the latest finalized run.
-- Second request must hit B2 final object and must not start Genblaze.
+Locks and counters are process-local. Horizontal scaling requires a distributed
+lock and shared quota store.
 
-## 9. Security and Abuse Boundaries
+## Trust Boundaries
 
-- Deny keys containing unsupported characters, `..`, null bytes, backslashes,
-  absolute paths, control characters, segments over 128 bytes, or total keys
-  over 512 bytes.
-- Restrict V1 generation to allowlisted key prefixes.
-- Never expose B2 write credentials to the browser.
-- Add request limit for demo deployment.
-- Store provider errors in receipts without leaking secrets.
-- Hash failure receipts and expose their safe run IDs through response headers.
-- Send `nosniff`, frame-denial, referrer, and browser-permission headers.
-- Keep `/health` secret-safe.
+- B2 and provider credentials stay in the server environment.
+- Generation fails closed in production when bearer authentication is missing.
+- Asset keys are restricted by prefix, character set, segment size, and total
+  size before storage or provider work.
+- Provider errors are reduced to safe error types before public responses and
+  receipts.
+- Candidate byte size and decoded dimensions are bounded before processing.
+- The B2 bucket remains private and final media is served through Qavelys.
+- Public receipts include prompt provenance and must not receive confidential
+  input.
 
-## 10. Testing Strategy
+## Deployment
 
-Required tests:
+The production Docker image builds the frontend, installs the Python service,
+runs as an unprivileged user, and serves the SPA and API from one origin.
+Backblaze B2 holds durable state, so the service needs no attached disk or
+application database.
 
-- Missing key triggers generation.
-- Existing key returns `HIT`.
-- Duplicate concurrent requests do not create two finalized runs.
-- Bad key returns 400.
-- Missing rule returns clear 404/422.
-- Failed provider writes error receipt.
-- Verify fails if final object hash changes.
-- Receipt includes B2 final, manifest, reject, and source paths.
-
-## 11. Deployment Shape
-
-V1 can run as a single FastAPI service serving:
-
-- API routes.
-- Demo static page.
-- Judge proof HTML.
-
-Frontend can remain static unless a richer proof rail is needed. Deployment target should be chosen after API keys are checked and build environment is known.
-
-## 12. Architecture Risks
-
-| Risk | Mitigation |
-|---|---|
-| Full S3 proxy scope creep | Keep `/assets/{key}` as V1 |
-| Genblaze setup issues | Inspect installed SDK and examples before code |
-| Provider key delay | Build adapter with deterministic local fixture only until keys arrive |
-| B2 permissions issue | Check bucket and app key before build |
-| Browser cache confuses demo | Use `Cache-Control: no-store` and server-side hit logs |
+See [Deployment](DEPLOYMENT.md) and [Backend Runbook](BACKEND_RUNBOOK.md).

@@ -65,7 +65,7 @@ not send the valid token or trigger generation.
 
 Render may spin the service down after 15 minutes without inbound traffic. The
 first request after sleep can take about one minute while the service wakes.
-Warm the service with `GET /health` before a live demo.
+Warm the free service with `GET /health` before planned use.
 
 The filesystem is ephemeral. This does not affect completed Qavelys runs because
 assets, manifests, rejects, sources, and receipts are stored in B2.

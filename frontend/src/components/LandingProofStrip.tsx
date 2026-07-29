@@ -28,7 +28,7 @@ function ProofRow({
 }
 
 /**
- * L4 Proof strip — SR-71 section only.
+ * Verified production proof.
  *
  * Real verified-run facts from the handoff seed (no invented metrics).
  * Open hairline rows, no cards.
@@ -54,7 +54,7 @@ export function LandingProofStrip() {
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <TextLink to={`/runs/${VERIFIED_PROOF.runId}`}>Open receipt</TextLink>
-          <TextLink href={`/judge/${VERIFIED_PROOF.runId}`}>
+          <TextLink href={`/reports/${VERIFIED_PROOF.runId}`}>
             Open run report
           </TextLink>
         </div>

@@ -2,7 +2,7 @@ const STEPS = [
   {
     step: '01',
     title: 'Request a media key',
-    body: 'Your app asks for a path such as product/hero.png or demo/session-id.png.',
+    body: 'Your app asks for a path such as product/hero.png or social/session-id.png.',
   },
   {
     step: '02',
@@ -22,7 +22,7 @@ const STEPS = [
 ] as const
 
 /**
- * L3 How it works — SR-71 section only.
+ * Landing pipeline overview.
  *
  * Layout: open canvas rows (not cards), 12-col step/title/body.
  * Hairline section dividers only.

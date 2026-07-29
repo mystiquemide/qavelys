@@ -32,7 +32,7 @@ The production container sets `ORIGIN_REQUIRE_GENERATION_AUTH=true` by default. 
 ```bash
 curl \
   -H "Authorization: Bearer ${QAVELYS_ACCESS_CODE}" \
-  "https://your-origin.example/assets/demo/example.png"
+  "https://your-origin.example/assets/product/example.png"
 ```
 
 The Studio asks for the same code. It stores the value in `sessionStorage`, which limits persistence to the current browser tab. The code is not compiled into the frontend bundle.
@@ -46,7 +46,7 @@ The Studio asks for the same code. It stores the value in `sessionStorage`, whic
 | `/api/runs` | Public |
 | `/api/runs/{run_id}` | Public |
 | `/api/verify/{run_id}` | Public |
-| `/judge/{run_id}` | Public |
+| `/reports/{run_id}` | Public |
 | `/health` | Public and secret-safe |
 
 ## Rotate the code
@@ -61,7 +61,7 @@ Existing receipts and assets are unaffected.
 
 ## Security limits
 
-The shared code is suitable for a controlled demo. It is not user identity, role-based authorization, OAuth, or a billing boundary. Anyone with the code can request generation until quotas stop them.
+The shared code controls generation access. It is not user identity, role-based authorization, OAuth, or a billing boundary. Anyone with the code can request generation until quotas stop them.
 
 For a broader public service, put identity-aware authentication and a distributed rate limiter at the edge. Keep B2 and provider credentials only in the backend runtime.
 

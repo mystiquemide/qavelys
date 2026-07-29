@@ -6,7 +6,7 @@ type Props = {
 }
 
 export function HealthPill({ health, onRetry }: Props) {
-  // SR-71: no pill chrome on landing health. Dot + short label, hairline optional.
+  // Landing health uses a compact dot and label.
   if (health.status === 'checking') {
     return (
       <span

@@ -21,7 +21,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
   ].join(' ')
 
 /**
- * L1 Nav (landing variant) — SR-71 section.
+ * Landing navigation variant.
  * Exact intent: open canvas header, wordmark left, Studio link, health right.
  * No tagline under logo on landing (reduces crowd). No product path chip.
  * Do not touch product variant beyond shared structure.

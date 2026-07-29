@@ -69,7 +69,7 @@ curl -fsS "$QAVELYS_URL/health"
 curl -fsS "$QAVELYS_URL/"
 curl -fsS "$QAVELYS_URL/docs"
 curl -fsS "$QAVELYS_URL/api/runs?limit=1"
-curl -i "$QAVELYS_URL/assets/demo/unauthorized.png"
+curl -i "$QAVELYS_URL/assets/product/unauthorized.png"
 ```
 
 The unauthorized generation request must return `401` without reaching the

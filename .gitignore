@@ -2,6 +2,25 @@
 .env.*
 !.env.example
 
+# Local project context and agent artifacts
+memory.md
+AGENTS.md
+.codex/
+.agents/
+scripts/checkpoint.py
+docs/WIN_PLAN.md
+docs/GAP_REVIEW.md
+docs/TASKS.md
+docs/FRONTEND_HANDOFF.md
+docs/FRONTEND_PLAN.md
+docs/DRY_RUN_REPORT.md
+docs/HALLMARK_AUDIT.md
+docs/WEBSITE_UX_AUDIT.md
+docs/WEBSITE_UX_REAUDIT_*.md
+docs/UX_WRITING_AUDIT.md
+docs/SR71_LANDING*.md
+docs/DOCS_INFORMATION_ARCHITECTURE.md
+
 __pycache__/
 .venv/
 .pytest_cache/

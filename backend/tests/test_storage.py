@@ -13,10 +13,10 @@ from app.storage import B2StorageClient
 
 
 def test_storage_round_trip_contract() -> None:
-    body = b"task-3-storage-fixture"
+    body = b"b2-storage-fixture"
     digest = hashlib.sha256(body).hexdigest()
-    key = "_checks/task3/fixture.txt"
-    metadata = {"sha256": digest, "checkpoint": "task3"}
+    key = "_checks/storage/fixture.txt"
+    metadata = {"sha256": digest, "check": "b2-storage"}
     settings = _settings()
     s3 = boto3.client(
         "s3",
@@ -66,13 +66,13 @@ def test_storage_round_trip_contract() -> None:
                 "IsTruncated": False,
                 "Contents": [{"Key": key, "Size": len(body)}],
                 "Name": settings.backblaze_b2_bucket,
-                "Prefix": "_checks/task3/",
+                "Prefix": "_checks/storage/",
                 "KeyCount": 1,
                 "MaxKeys": 1000,
             },
             {
                 "Bucket": settings.backblaze_b2_bucket,
-                "Prefix": "_checks/task3/",
+                "Prefix": "_checks/storage/",
             },
         )
 
@@ -85,7 +85,7 @@ def test_storage_round_trip_contract() -> None:
         )
         inspected = storage.head_object(key)
         loaded = storage.get_object(key)
-        keys = storage.list_prefix("_checks/task3/")
+        keys = storage.list_prefix("_checks/storage/")
 
     assert written.etag == digest
     assert inspected is not None

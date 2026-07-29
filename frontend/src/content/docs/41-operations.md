@@ -93,4 +93,4 @@ Backend CI runs tests, Bandit, secret scanning, dependency checks, dependency au
 3. Review safe application and Cloudflare logs.
 4. Verify affected receipt and asset hashes.
 5. Restore B2 object versions if required.
-6. Record the incident and exact remediation in `memory.md`.
+6. Record the incident and exact remediation in the private operations log.

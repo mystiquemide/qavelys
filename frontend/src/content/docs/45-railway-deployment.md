@@ -53,4 +53,4 @@ with missing or invalid codes. They do not send a valid generation request.
 
 Use one replica. Do not add a Railway database or volume. Railway compute usage
 is separate from provider quota, so review workspace usage before leaving the
-service running after the demo.
+service running continuously.

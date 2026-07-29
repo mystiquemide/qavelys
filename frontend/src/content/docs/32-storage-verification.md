@@ -57,4 +57,4 @@ The verification endpoint confirms:
 
 No B2 lifecycle rule is applied automatically. A reject-only proposal exists in `ops/proposed-reject-lifecycle.json`, but applying it deletes evidence over time and requires explicit review.
 
-Final objects, receipts, sources, and manifests should remain durable for the hackathon proof.
+Final objects, receipts, sources, and manifests should remain durable for audit and verification.

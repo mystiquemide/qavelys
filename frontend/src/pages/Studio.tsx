@@ -690,7 +690,7 @@ export function Studio({ health, onRetryHealth }: Props) {
                   Open receipt
                 </Link>
                 <a
-                  href={`/judge/${headers?.runId ?? receipt?.run_id}`}
+                  href={`/reports/${headers?.runId ?? receipt?.run_id}`}
                   className="inline-flex min-h-11 items-center font-medium text-fg-muted hover:text-fg"
                 >
                   Open run report

@@ -49,7 +49,7 @@ Inspect `Retry-After` and `X-Origin-Rate-Limit-Scope`.
 
 ```bash
 curl -i -H "Authorization: Bearer ${QAVELYS_ACCESS_CODE}" \
-  "https://origin.example/assets/demo/new.png"
+  "https://origin.example/assets/product/new.png"
 ```
 
 Wait for the provided duration. Reusing an existing B2 key returns a hit without consuming quota.

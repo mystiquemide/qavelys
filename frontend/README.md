@@ -19,7 +19,7 @@ Dev server proxies relative paths to `http://127.0.0.1:8000`:
 - `/health`
 - `/assets`
 - `/api`
-- `/judge`
+- `/reports`
 - `/openapi.json`
 
 Start the backend first:
@@ -48,4 +48,5 @@ shows a password-style access-code field. The value stays in `sessionStorage`
 for the current tab and is sent only as a bearer token to the explicit
 generation request. It is never part of the frontend build.
 
-See `docs/FRONTEND_PLAN.md` for gates and acceptance criteria.
+Product behavior and interface constraints are documented in
+`../docs/DESIGN.md` and `../docs/ARCHITECTURE.md`.

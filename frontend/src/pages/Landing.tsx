@@ -11,7 +11,7 @@ type Props = {
 }
 
 /**
- * SR-71 landing rebuild.
+ * Product landing composition.
  * L1–L5 approved. L6 full-page review complete.
  */
 export function Landing({ health, onRetryHealth }: Props) {

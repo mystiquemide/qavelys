@@ -44,7 +44,7 @@ A lifecycle proposal exists, but no rule is applied. Deleting rejects reduces ev
 
 ## Why is `Cache-Control` set to `no-store`?
 
-It keeps the demo honest by making the second request reach Qavelys and prove a B2 hit. A production CDN policy can be added later with tested invalidation.
+It makes each request reach Qavelys and preserves B2 hit evidence. A CDN policy can be added with tested invalidation.
 
 ## Can I run multiple app instances?
 
@@ -52,7 +52,7 @@ Not with the same quota and idempotency guarantees. Add distributed coordination
 
 ## Does Qavelys store prompts?
 
-Yes. Original and refined prompt provenance is part of the receipt and source evidence. Do not use confidential prompts in a public demo.
+Yes. Original and refined prompt provenance is part of the receipt and source evidence. Do not use confidential prompts in a public deployment.
 
 ## What happens if Groq is unavailable?
 
