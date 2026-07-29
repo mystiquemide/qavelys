@@ -47,6 +47,9 @@ function cacheTone(
 }
 
 export function Studio({ health, onRetryHealth }: Props) {
+  const [generationToken, setGenerationToken] = useState(
+    () => window.sessionStorage.getItem('qavelys-generation-token') ?? '',
+  )
   const [mode, setMode] = useState<StudioMode>('lifestyle')
   const [assetKey, setAssetKey] = useState(() => mintAssetKey('lifestyle'))
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
@@ -69,10 +72,19 @@ export function Studio({ health, onRetryHealth }: Props) {
     phase === 'verifying'
   const storageReady =
     health.status === 'online' && health.data.b2.configured
+  const authRequired =
+    health.status === 'online' &&
+    health.data.origin.generation_auth_required
+  const authConfigured =
+    health.status === 'online' &&
+    health.data.origin.generation_auth_configured
+  const authReady =
+    !authRequired || (authConfigured && generationToken.trim().length > 0)
   const generationReady =
     storageReady &&
     health.status === 'online' &&
-    health.data.genblaze.configured
+    health.data.genblaze.configured &&
+    authReady
 
   const replaceImage = useCallback((blob: Blob | null) => {
     if (imageUrlRef.current) {
@@ -233,6 +245,15 @@ export function Studio({ health, onRetryHealth }: Props) {
     setMessage('New unique key ready. Nothing loaded for this key yet. Press Generate asset.')
   }
 
+  const onGenerationTokenChange = (value: string) => {
+    setGenerationToken(value)
+    if (value) {
+      window.sessionStorage.setItem('qavelys-generation-token', value)
+    } else {
+      window.sessionStorage.removeItem('qavelys-generation-token')
+    }
+  }
+
   const runGenerate = async () => {
     if (busy || !generationReady) return
     // Clear previous proof so Generating never sits next to HIT/Verified
@@ -247,7 +268,11 @@ export function Studio({ health, onRetryHealth }: Props) {
     const controller = new AbortController()
     const timer = window.setTimeout(() => controller.abort(), 300_000)
     try {
-      const result = await fetchAsset(assetKey, controller.signal)
+      const result = await fetchAsset(
+        assetKey,
+        controller.signal,
+        generationToken.trim() || undefined,
+      )
       await applyAssetResult(
         assetKey,
         result,
@@ -583,6 +608,34 @@ export function Studio({ health, onRetryHealth }: Props) {
                 {assetKey}
               </p>
             </div>
+
+            {authRequired && (
+              <div>
+                <label
+                  htmlFor="generation-access-code"
+                  className="text-xs font-medium uppercase tracking-wider text-fg-muted"
+                >
+                  Generation access
+                </label>
+                <input
+                  id="generation-access-code"
+                  type="password"
+                  value={generationToken}
+                  onChange={(event) =>
+                    onGenerationTokenChange(event.target.value)
+                  }
+                  autoComplete="off"
+                  placeholder={
+                    authConfigured
+                      ? 'Access code'
+                      : 'Server access is not configured'
+                  }
+                  disabled={busy || !authConfigured}
+                  className="mt-2 w-full border border-border bg-bg-muted px-3 py-2 font-mono text-xs text-fg outline-none transition-colors placeholder:text-fg-muted focus:border-brand disabled:opacity-50"
+                  data-testid="generation-access-code"
+                />
+              </div>
+            )}
 
             <div className="flex flex-wrap gap-3">
               <PrimaryButton

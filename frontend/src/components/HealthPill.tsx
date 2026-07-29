@@ -35,7 +35,10 @@ export function HealthPill({ health, onRetry }: Props) {
   }
 
   const ready =
-    health.data.b2.configured && health.data.genblaze.configured
+    health.data.b2.configured &&
+    health.data.genblaze.configured &&
+    (!health.data.origin.generation_auth_required ||
+      health.data.origin.generation_auth_configured)
 
   return (
     <span

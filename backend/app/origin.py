@@ -46,7 +46,10 @@ class StoredAssetNotFound(LookupError):
 
 
 class GenerationRateLimitExceeded(RuntimeError):
-    pass
+    def __init__(self, message: str, *, retry_after: int, scope: str) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+        self.scope = scope
 
 
 class StorageAdapter(Protocol):
@@ -91,19 +94,37 @@ class OriginService:
         generator: MediaGenerator,
         *,
         max_generations_per_minute: int = 10,
+        max_generations_per_client_per_hour: int = 3,
+        max_generations_per_day: int = 25,
     ) -> None:
-        if max_generations_per_minute <= 0:
-            raise ValueError("Generation rate limit must be positive")
+        limits = (
+            max_generations_per_minute,
+            max_generations_per_client_per_hour,
+            max_generations_per_day,
+        )
+        if any(limit <= 0 for limit in limits):
+            raise ValueError("Generation rate limits must be positive")
         self.storage = storage
         self.rules = rules
         self.generator = generator
         self.max_generations_per_minute = max_generations_per_minute
+        self.max_generations_per_client_per_hour = (
+            max_generations_per_client_per_hour
+        )
+        self.max_generations_per_day = max_generations_per_day
         self._locks: dict[str, tuple[threading.Lock, int]] = {}
         self._locks_guard = threading.Lock()
         self._generation_timestamps: deque[float] = deque()
+        self._daily_generation_timestamps: deque[float] = deque()
+        self._client_generation_timestamps: dict[str, deque[float]] = {}
         self._rate_limit_guard = threading.Lock()
 
-    def resolve(self, raw_key: str) -> OriginResult:
+    def resolve(
+        self,
+        raw_key: str,
+        *,
+        client_id: str = "anonymous",
+    ) -> OriginResult:
         key = normalize_asset_key(
             raw_key,
             allowed_prefixes=self.rules.allowed_prefixes,
@@ -127,7 +148,7 @@ class OriginService:
                     existing.run_id,
                 )
                 return existing
-            self._claim_generation_slot()
+            self._claim_generation_slot(client_id)
             logger.info(
                 "origin_generation_start key=%s rule_id=%s",
                 key,
@@ -666,25 +687,87 @@ class OriginService:
                 else:
                     self._locks[key] = (current_lock, current_users - 1)
 
-    def _claim_generation_slot(self) -> None:
+    def _claim_generation_slot(self, client_id: str) -> None:
         now = time.monotonic()
-        cutoff = now - 60
         with self._rate_limit_guard:
-            while (
-                self._generation_timestamps
-                and self._generation_timestamps[0] <= cutoff
-            ):
-                self._generation_timestamps.popleft()
+            self._prune_timestamps(
+                self._generation_timestamps,
+                cutoff=now - 60,
+            )
+            self._prune_timestamps(
+                self._daily_generation_timestamps,
+                cutoff=now - 86_400,
+            )
+            client_timestamps = self._client_generation_timestamps.setdefault(
+                client_id,
+                deque(),
+            )
+            self._prune_timestamps(client_timestamps, cutoff=now - 3_600)
+
             if len(self._generation_timestamps) >= self.max_generations_per_minute:
-                logger.warning(
-                    "origin_generation_throttled active_window_count=%d limit=%d",
-                    len(self._generation_timestamps),
-                    self.max_generations_per_minute,
+                self._raise_rate_limit(
+                    timestamps=self._generation_timestamps,
+                    now=now,
+                    window_seconds=60,
+                    scope="global_minute",
+                    limit=self.max_generations_per_minute,
                 )
-                raise GenerationRateLimitExceeded(
-                    "Generation rate limit exceeded; retry after the current window"
+            if (
+                len(client_timestamps)
+                >= self.max_generations_per_client_per_hour
+            ):
+                self._raise_rate_limit(
+                    timestamps=client_timestamps,
+                    now=now,
+                    window_seconds=3_600,
+                    scope="client_hour",
+                    limit=self.max_generations_per_client_per_hour,
                 )
+            if (
+                len(self._daily_generation_timestamps)
+                >= self.max_generations_per_day
+            ):
+                self._raise_rate_limit(
+                    timestamps=self._daily_generation_timestamps,
+                    now=now,
+                    window_seconds=86_400,
+                    scope="global_day",
+                    limit=self.max_generations_per_day,
+                )
+
             self._generation_timestamps.append(now)
+            client_timestamps.append(now)
+            self._daily_generation_timestamps.append(now)
+
+    @staticmethod
+    def _prune_timestamps(timestamps: deque[float], *, cutoff: float) -> None:
+        while timestamps and timestamps[0] <= cutoff:
+            timestamps.popleft()
+
+    @staticmethod
+    def _raise_rate_limit(
+        *,
+        timestamps: deque[float],
+        now: float,
+        window_seconds: int,
+        scope: str,
+        limit: int,
+    ) -> None:
+        retry_after = max(
+            1,
+            int(window_seconds - (now - timestamps[0])) + 1,
+        )
+        logger.warning(
+            "origin_generation_throttled scope=%s active_window_count=%d limit=%d",
+            scope,
+            len(timestamps),
+            limit,
+        )
+        raise GenerationRateLimitExceeded(
+            "Generation rate limit exceeded; retry after the current window",
+            retry_after=retry_after,
+            scope=scope,
+        )
 
 
 @lru_cache(maxsize=1)
@@ -704,6 +787,10 @@ def get_origin_service() -> OriginService:
         rules,
         generator,
         max_generations_per_minute=settings.origin_max_generations_per_minute,
+        max_generations_per_client_per_hour=(
+            settings.origin_max_generations_per_client_per_hour
+        ),
+        max_generations_per_day=settings.origin_max_generations_per_day,
     )
 
 

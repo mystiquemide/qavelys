@@ -51,6 +51,8 @@ Backblaze B2, promotes one final asset, and serves all later requests from B2.
 - Modes: Product / Lifestyle / Social → unique `session-*.png` keys
 - **Generate asset** uses `/assets/{key}`; all proof and cache reads use the
   non-generating `/api/assets/{key}` route
+- Production generation requires a bearer access code entered in the Studio;
+  the code is never embedded in frontend source or build output
 - Evidence rail, timeline, integrity checks, history list
 - **Trust fixes:** mint/mode change clears proof; `loadedKey` for captions;
   no stale HIT/VERIFIED while generating; **Retry generate** on failure;
@@ -145,8 +147,8 @@ cd frontend && npm run build
 cd frontend && npm run test:e2e
 ```
 
-Current known green results: **45** backend tests; frontend lint, zero-vulnerability
-production dependency audit, production build, and 16 deterministic Playwright tests.
+Current known green results: **49** backend tests; frontend lint, zero-vulnerability
+production dependency audit, production build, and 18 deterministic Playwright tests.
 
 ## 6. API Contract
 
@@ -178,6 +180,10 @@ Successful `/assets/{key}` headers:
 | `X-Origin-Receipt` | Receipt API route |
 
 Expected errors: `400` invalid key · `404` no rule · `429` rate limit (+ `Retry-After`) · `502` B2/provider (may include run id + receipt).
+
+Generation authentication errors: `401` missing access code · `403` incorrect
+access code · `503` required authentication is not configured. The Studio sends
+the entered code only to `/assets/{key}` as a bearer token.
 
 ## 7. Asset-Key Rules
 
@@ -237,6 +243,7 @@ Brand mark: media frame + origin Q (`frontend/public/favicon.svg`, `BrandMark`).
 | History completed + failed | Met |
 | Required UI states | Met for primary flows |
 | No secrets in browser | Met |
+| Paid generation requires access code | Met |
 | No production localhost default | Met (relative paths) |
 | Desktop/mobile screenshots | Met (`docs/screenshots/`) |
 | Playwright primary flow | Met |

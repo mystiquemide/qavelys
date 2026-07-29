@@ -76,7 +76,9 @@ export function LandingHeader({ health, onRetryHealth }: Props) {
       ? 'bg-danger'
       : health.status === 'online' &&
           health.data.b2.configured &&
-          health.data.genblaze.configured
+          health.data.genblaze.configured &&
+          (!health.data.origin.generation_auth_required ||
+            health.data.origin.generation_auth_configured)
         ? 'bg-ok'
         : 'bg-fg-muted/50'
 

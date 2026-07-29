@@ -7,6 +7,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
 from fastapi.testclient import TestClient
 from genblaze_core.models.manifest import Manifest
 from genblaze_core.models.run import Run
@@ -17,7 +18,11 @@ from app.generation import (
     MediaGenerationError,
 )
 from app.main import app
-from app.origin import OriginService, get_origin_service
+from app.origin import (
+    GenerationRateLimitExceeded,
+    OriginService,
+    get_origin_service,
+)
 from app.prompting import PromptRefinement
 from app.rules import RuleEngine
 from app.storage import ObjectInfo, StoredObject
@@ -157,6 +162,112 @@ def test_generation_rate_limit_returns_429_without_blocking_hits() -> None:
     assert limited.status_code == 429
     assert limited.headers["retry-after"] == "60"
     assert service._locks == {}
+
+
+def test_client_hour_limit_isolated_by_client() -> None:
+    service = OriginService(
+        MemoryStorage(),
+        _rule_engine(),
+        DeterministicImageGenerator(),
+        max_generations_per_minute=10,
+        max_generations_per_client_per_hour=1,
+        max_generations_per_day=10,
+    )
+
+    service.resolve("demo/client-a-first.png", client_id="client-a")
+    with pytest.raises(GenerationRateLimitExceeded) as exc_info:
+        service.resolve("demo/client-a-second.png", client_id="client-a")
+    other_client = service.resolve(
+        "demo/client-b-first.png",
+        client_id="client-b",
+    )
+
+    assert exc_info.value.scope == "client_hour"
+    assert 1 <= exc_info.value.retry_after <= 3_600
+    assert other_client.cache_status == "MISS-GENERATED"
+
+
+def test_global_daily_limit_applies_across_clients() -> None:
+    service = OriginService(
+        MemoryStorage(),
+        _rule_engine(),
+        DeterministicImageGenerator(),
+        max_generations_per_minute=10,
+        max_generations_per_client_per_hour=10,
+        max_generations_per_day=2,
+    )
+
+    service.resolve("demo/daily-first.png", client_id="client-a")
+    service.resolve("demo/daily-second.png", client_id="client-b")
+    with pytest.raises(GenerationRateLimitExceeded) as exc_info:
+        service.resolve("demo/daily-third.png", client_id="client-c")
+
+    assert exc_info.value.scope == "global_day"
+    assert 1 <= exc_info.value.retry_after <= 86_400
+
+
+def test_generation_auth_blocks_unauthorized_writes_but_keeps_reads_public(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("ORIGIN_REQUIRE_GENERATION_AUTH", "true")
+    monkeypatch.setenv("ORIGIN_GENERATION_TOKEN", "test-generation-access")
+    storage = MemoryStorage()
+    service = OriginService(
+        storage,
+        _rule_engine(),
+        DeterministicImageGenerator(),
+    )
+    app.dependency_overrides[get_origin_service] = lambda: service
+    client = TestClient(app)
+
+    try:
+        missing = client.get("/assets/demo/protected.png")
+        invalid = client.get(
+            "/assets/demo/protected.png",
+            headers={"Authorization": "Bearer wrong-code"},
+        )
+        unauthorized_wrote_object = "final/demo/protected.png" in storage.objects
+        allowed = client.get(
+            "/assets/demo/protected.png",
+            headers={"Authorization": "Bearer test-generation-access"},
+        )
+        public_read = client.get("/api/assets/demo/protected.png")
+        health = client.get("/health")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert missing.status_code == 401
+    assert missing.headers["www-authenticate"] == "Bearer"
+    assert invalid.status_code == 403
+    assert unauthorized_wrote_object is False
+    assert "final/demo/protected.png" in storage.objects
+    assert allowed.status_code == 200
+    assert allowed.headers["x-origin-cache"] == "MISS-GENERATED"
+    assert public_read.status_code == 200
+    assert public_read.headers["x-origin-read-only"] == "true"
+    assert health.json()["origin"]["generation_auth_required"] is True
+    assert health.json()["origin"]["generation_auth_configured"] is True
+    assert "test-generation-access" not in health.text
+
+
+def test_required_generation_auth_fails_closed_without_token(monkeypatch) -> None:
+    monkeypatch.setenv("ORIGIN_REQUIRE_GENERATION_AUTH", "true")
+    monkeypatch.delenv("ORIGIN_GENERATION_TOKEN", raising=False)
+    service = OriginService(
+        MemoryStorage(),
+        _rule_engine(),
+        DeterministicImageGenerator(),
+    )
+    app.dependency_overrides[get_origin_service] = lambda: service
+    client = TestClient(app)
+
+    try:
+        response = client.get("/assets/demo/unconfigured-auth.png")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 503
+    assert "not configured" in response.json()["detail"]
 
 
 def test_bad_key_returns_400() -> None:

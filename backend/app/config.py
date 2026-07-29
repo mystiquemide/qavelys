@@ -26,6 +26,10 @@ class Settings:
     origin_allowed_prefixes: tuple[str, ...]
     origin_rules_path: str
     origin_max_generations_per_minute: int
+    origin_max_generations_per_client_per_hour: int
+    origin_max_generations_per_day: int
+    origin_require_generation_auth: bool
+    origin_generation_token: str = field(repr=False)
     genblaze_provider_mode: str
     genblaze_default_image_provider: str
     genblaze_image_model: str
@@ -80,6 +84,17 @@ class Settings:
     def groq_prompt_refinement_configured(self) -> bool:
         return self.groq_prompt_refinement_enabled and self.groq_configured
 
+    @property
+    def generation_auth_configured(self) -> bool:
+        return bool(self.origin_generation_token)
+
+    @property
+    def generation_auth_required(self) -> bool:
+        return (
+            self.origin_require_generation_auth
+            or self.generation_auth_configured
+        )
+
 
 def get_settings() -> Settings:
     load_environment()
@@ -98,6 +113,18 @@ def get_settings() -> Settings:
         origin_allowed_prefixes=allowed_prefixes,
         origin_rules_path=os.getenv("ORIGIN_RULES_PATH", "./rules.json").strip(),
         origin_max_generations_per_minute=int(os.getenv("ORIGIN_MAX_GENERATIONS_PER_MINUTE", "10")),
+        origin_max_generations_per_client_per_hour=int(
+            os.getenv("ORIGIN_MAX_GENERATIONS_PER_CLIENT_PER_HOUR", "3")
+        ),
+        origin_max_generations_per_day=int(
+            os.getenv("ORIGIN_MAX_GENERATIONS_PER_DAY", "25")
+        ),
+        origin_require_generation_auth=os.getenv(
+            "ORIGIN_REQUIRE_GENERATION_AUTH",
+            "false",
+        ).lower()
+        == "true",
+        origin_generation_token=os.getenv("ORIGIN_GENERATION_TOKEN", "").strip(),
         genblaze_provider_mode=os.getenv("GENBLAZE_PROVIDER_MODE", "live").strip(),
         genblaze_default_image_provider=os.getenv(
             "GENBLAZE_DEFAULT_IMAGE_PROVIDER",

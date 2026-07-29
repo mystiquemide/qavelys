@@ -42,4 +42,9 @@ FastAPI origin, including deep-link fallback and runtime absolute OG URLs.
 Only the explicit generate action uses `/assets/{key}`. Read-only UI paths use
 `/api/assets/{key}` and cannot generate on a miss.
 
+When backend health reports generation authentication as required, the Studio
+shows a password-style access-code field. The value stays in `sessionStorage`
+for the current tab and is sent only as a bearer token to the explicit
+generation request. It is never part of the frontend build.
+
 See `docs/FRONTEND_PLAN.md` for gates and acceptance criteria.

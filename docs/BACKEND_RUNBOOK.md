@@ -13,6 +13,12 @@ cp .env.example .env.local
 Fill `.env.local` with the private Backblaze B2, NVIDIA, and Groq values.
 The file is ignored by Git. Keep the B2 bucket private.
 
+Generate a private Studio access code with `openssl rand -hex 32`, then set it
+as `ORIGIN_GENERATION_TOKEN` in `.env.local`. Keep
+`ORIGIN_REQUIRE_GENERATION_AUTH=true` for any public service. The production
+container enforces this and returns `503` instead of generating when no token
+is configured.
+
 Start the API:
 
 ```bash
@@ -90,6 +96,21 @@ Use `/api/assets/{key}` for proof pages, previews, and cache inspection. It
 returns `X-Origin-Read-Only: true` on a hit and never invokes Groq, Genblaze,
 or NVIDIA when the object is absent.
 
+`GET /assets/{key}` accepts `Authorization: Bearer ACCESS_CODE`. Missing and
+incorrect codes return `401` and `403` before storage or provider work begins.
+Only B2 misses count toward these limits:
+
+| Limit | Default | Environment variable |
+|---|---:|---|
+| Global burst | 10/minute | `ORIGIN_MAX_GENERATIONS_PER_MINUTE` |
+| Per client | 3/hour | `ORIGIN_MAX_GENERATIONS_PER_CLIENT_PER_HOUR` |
+| Global budget | 25/day | `ORIGIN_MAX_GENERATIONS_PER_DAY` |
+
+Rate-limit responses include `Retry-After` and
+`X-Origin-Rate-Limit-Scope`. Counters are process-local and reset on restart.
+Keep one application worker for the demo and add a trusted edge rate limiter
+before broader public use.
+
 ## B2 Data Layout
 
 | Prefix | Retention role |
@@ -114,6 +135,8 @@ for the exact hide and delete behavior.
   absolute path.
 - The generation rate limiter and per-key locks are process-local. Use one
   worker for the demo.
+- Rotate the production generation token if it is shared beyond intended
+  reviewers.
 - The API has no user authentication. Restrict network access or add an
   authentication gateway before accepting untrusted public traffic.
 - Run receipts include prompts for judge-visible provenance. Do not send

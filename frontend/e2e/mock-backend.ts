@@ -11,6 +11,7 @@ const PNG = Buffer.from(
 
 type Options = {
   generationFails?: boolean
+  generationAuthRequired?: boolean
 }
 
 type MockState = {
@@ -101,6 +102,12 @@ export async function installMockBackend(
             allowed_prefixes: ['product/', 'demo/', 'social/'],
             rules_path: 'rules.json',
             max_generations_per_minute: 10,
+            max_generations_per_client_per_hour: 3,
+            max_generations_per_day: 25,
+            generation_auth_required:
+              options.generationAuthRequired ?? false,
+            generation_auth_configured:
+              options.generationAuthRequired ?? false,
           },
           quality_gate: {
             model_check_enabled: false,
@@ -139,6 +146,23 @@ export async function installMockBackend(
 
     if (path.startsWith('/assets/')) {
       const key = decodeURIComponent(path.slice('/assets/'.length))
+      if (options.generationAuthRequired) {
+        const authorization = route.request().headers().authorization
+        if (!authorization) {
+          await route.fulfill({
+            status: 401,
+            json: { detail: 'Generation access code required' },
+          })
+          return
+        }
+        if (authorization !== 'Bearer demo-access') {
+          await route.fulfill({
+            status: 403,
+            json: { detail: 'Generation access code was not accepted' },
+          })
+          return
+        }
+      }
       state.generationRequests += 1
       if (options.generationFails) {
         await route.fulfill({

@@ -29,6 +29,7 @@ python -m venv .venv
 
 cp .env.example .env.local
 # fill Backblaze, NVIDIA, Groq values
+# generate ORIGIN_GENERATION_TOKEN with: openssl rand -hex 32
 
 # Windows
 .\.venv\Scripts\python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
@@ -77,6 +78,12 @@ Allowed key prefixes: `product/`, `demo/`, `social/` (see `rules.json`).
 Only the explicit **Generate asset** action uses `/assets/{key}`. Landing,
 receipt, history, and cache-check views use the read-only `/api/assets/{key}`
 route, so opening proof UI cannot spend provider quota.
+
+Production generation requires the bearer access code from
+`ORIGIN_GENERATION_TOKEN`. The Studio keeps an entered code only in the current
+tab's session storage. Default miss-only limits are 3 generations per client
+per hour, 10 globally per minute, and 25 globally per day. Existing B2 hits do
+not consume generation quota.
 
 ## Screenshots
 

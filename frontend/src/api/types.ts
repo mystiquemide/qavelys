@@ -27,6 +27,10 @@ export type HealthPayload = {
     allowed_prefixes: string[]
     rules_path: string | null
     max_generations_per_minute: number | null
+    max_generations_per_client_per_hour: number | null
+    max_generations_per_day: number | null
+    generation_auth_required: boolean
+    generation_auth_configured: boolean
   }
   quality_gate: {
     model_check_enabled: boolean

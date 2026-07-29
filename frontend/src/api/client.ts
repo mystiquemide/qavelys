@@ -80,8 +80,14 @@ export async function fetchVerify(
 export async function fetchAsset(
   key: string,
   signal?: AbortSignal,
+  generationToken?: string,
 ): Promise<{ blob: Blob; headers: OriginHeaders; contentType: string }> {
-  return fetchAssetResponse(assetUrl(key), signal, true)
+  return fetchAssetResponse(
+    assetUrl(key),
+    signal,
+    true,
+    generationToken,
+  )
 }
 
 export async function fetchStoredAsset(
@@ -95,10 +101,16 @@ async function fetchAssetResponse(
   path: string,
   signal: AbortSignal | undefined,
   generatesOnMiss: boolean,
+  generationToken?: string,
 ): Promise<{ blob: Blob; headers: OriginHeaders; contentType: string }> {
   const response = await fetch(path, {
     signal,
-    headers: { Accept: 'image/*,*/*' },
+    headers: {
+      Accept: 'image/*,*/*',
+      ...(generationToken
+        ? { Authorization: `Bearer ${generationToken}` }
+        : {}),
+    },
   })
   const headers = readOriginHeaders(response)
   if (!response.ok) {
@@ -108,6 +120,12 @@ async function fetchAssetResponse(
       message = headers.retryAfter
         ? `Rate limited. Retry after ${headers.retryAfter}s.`
         : 'Rate limited. Try again shortly.'
+    } else if (response.status === 401) {
+      message = 'Generation access code required.'
+    } else if (response.status === 403) {
+      message = 'Generation access code was not accepted.'
+    } else if (response.status === 503 && generatesOnMiss) {
+      message = 'Generation access is not configured on the server.'
     } else if (response.status === 404) {
       message = generatesOnMiss
         ? 'No generation rule matches this key.'

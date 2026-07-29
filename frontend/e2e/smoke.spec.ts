@@ -151,4 +151,26 @@ test.describe('Qavelys smoke', () => {
     await expect(page.getByTestId('retry-btn')).toBeVisible()
     await expect(page.getByTestId('chip-verifying')).toHaveCount(0)
   })
+
+  test('generation access code gates paid requests', async ({ page }) => {
+    const state = await installMockBackend(page, {
+      generationAuthRequired: true,
+    })
+    await page.goto('/studio')
+    await expect(page.getByTestId('studio-image')).toBeVisible()
+    await page.getByTestId('mint-key-btn').click()
+
+    await expect(page.getByTestId('generate-btn')).toBeDisabled()
+    await page.getByTestId('generation-access-code').fill('wrong-code')
+    await page.getByTestId('generate-btn').click()
+    await expect(page.getByTestId('studio-message')).toContainText(
+      /not accepted/i,
+    )
+    expect(state.generationRequests).toBe(0)
+
+    await page.getByTestId('generation-access-code').fill('demo-access')
+    await page.getByTestId('retry-btn').click()
+    await expect(page.getByTestId('chip-miss-generated')).toBeVisible()
+    expect(state.generationRequests).toBe(1)
+  })
 })

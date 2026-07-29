@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import secrets
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -48,13 +49,41 @@ async def add_security_headers(
     return response
 
 
+def _authorize_generation(request: Request) -> str:
+    settings = get_settings()
+    expected = settings.origin_generation_token
+    if not settings.generation_auth_required:
+        return request.client.host if request.client else "unknown"
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail="Generation authentication is not configured",
+        )
+
+    authorization = request.headers.get("Authorization", "")
+    scheme, _, supplied = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not supplied:
+        raise HTTPException(
+            status_code=401,
+            detail="Generation access code required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if not secrets.compare_digest(supplied, expected):
+        raise HTTPException(
+            status_code=403,
+            detail="Generation access code was not accepted",
+        )
+    return request.client.host if request.client else "unknown"
+
+
 @app.get("/assets/{key:path}")
 def get_asset(
     key: str,
+    client_id: str = Depends(_authorize_generation),
     service: OriginService = Depends(get_origin_service),
 ) -> Response:
     try:
-        result = service.resolve(key)
+        result = service.resolve(key, client_id=client_id)
     except InvalidAssetKey as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except NoMatchingRule as exc:
@@ -76,7 +105,10 @@ def get_asset(
         raise HTTPException(
             status_code=429,
             detail=str(exc),
-            headers={"Retry-After": "60"},
+            headers={
+                "Retry-After": str(exc.retry_after),
+                "X-Origin-Rate-Limit-Scope": exc.scope,
+            },
         ) from exc
 
     return _asset_response(result)
@@ -227,6 +259,12 @@ def health() -> dict[str, object]:
             "allowed_prefixes": settings.origin_allowed_prefixes,
             "rules_path": settings.origin_rules_path,
             "max_generations_per_minute": settings.origin_max_generations_per_minute,
+            "max_generations_per_client_per_hour": (
+                settings.origin_max_generations_per_client_per_hour
+            ),
+            "max_generations_per_day": settings.origin_max_generations_per_day,
+            "generation_auth_required": settings.generation_auth_required,
+            "generation_auth_configured": settings.generation_auth_configured,
         },
         "quality_gate": {
             "model_check_enabled": settings.quality_gate_enable_model_check,
