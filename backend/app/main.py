@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Response
 
 from app.config import get_settings
+from app.origin import NoMatchingRule, OriginService, get_origin_service
+from app.rules import InvalidAssetKey, RuleConfigurationError
+from app.storage import B2StorageError
 
 
 app = FastAPI(
@@ -10,6 +13,36 @@ app = FastAPI(
     summary="A generative media origin backed by Backblaze B2 and Genblaze.",
     version="0.1.0",
 )
+
+
+@app.get("/assets/{key:path}")
+def get_asset(
+    key: str,
+    service: OriginService = Depends(get_origin_service),
+) -> Response:
+    try:
+        result = service.resolve(key)
+    except InvalidAssetKey as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except NoMatchingRule as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuleConfigurationError as exc:
+        raise HTTPException(status_code=500, detail="Generation rules are invalid") from exc
+    except B2StorageError as exc:
+        raise HTTPException(status_code=502, detail="B2 storage request failed") from exc
+
+    headers = {
+        "X-Origin-Cache": result.cache_status,
+        "X-Origin-Asset-SHA256": result.asset_sha256,
+        "Cache-Control": "no-store",
+    }
+    if result.run_id:
+        headers["X-Origin-Run-Id"] = result.run_id
+    return Response(
+        content=result.body,
+        media_type=result.content_type,
+        headers=headers,
+    )
 
 
 @app.get("/health")

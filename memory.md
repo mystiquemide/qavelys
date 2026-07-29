@@ -69,6 +69,8 @@ memory.md
 - 2026-07-29: Task 3 live B2 check is blocked by configuration. The configured `s3.us-west-005.backblazeb2.com` endpoint does not resolve, and Backblaze rejects the configured key ID through both native and S3-compatible authentication. No live fixture was written.
 - 2026-07-29: Task 3 live B2 check passed after correcting the endpoint to `s3.us-east-005.backblazeb2.com` and replacing a mistakenly used bucket ID with the application key ID. The check wrote `_checks/task3/df7a90519866456d88d97d4033050705.txt`, read 52 bytes, verified SHA-256 `25eeb035ecfdac27ff7bb4626fc1bcb8281bf18bdcbd6715644ab2775dcdd07f`, verified metadata, and verified prefix listing.
 - 2026-07-29: Task 4 rule engine test suite passed as part of the full backend suite. Result: `16 passed in 0.58s`, covering rule match, no match, prompt rendering, unsafe paths, allowlisted prefixes, single-segment glob behavior, rules file loading, schema validation, and stable rule hashing.
+- 2026-07-29: Task 5 full backend suite passed. Result: `20 passed in 0.61s`, covering first-request generation, second-request storage hit, bad keys, missing rules, and serving existing objects after generation rules change.
+- 2026-07-29: Task 5 live origin check passed against B2 with `demo/task5-8382b1d8976a4c6f89826b94aa0e686a.png`. First response was `MISS-GENERATED`, second response was `HIT`, both returned run `run_20260729T095049Z_9f2d53f3ad`, 6,997 identical bytes, and SHA-256 `cede8d4f279c1318e747b62b9a9eb8234286ce0f5c5e82801080f096083ae2cb`.
 
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
@@ -90,7 +92,8 @@ memory.md
 - 2026-07-29: Task 3 implementation checkpoint completed. Added the B2 S3-compatible storage adapter, metadata and hash support, adapter contract tests, and a live verification script. Live verification remains blocked until the B2 endpoint and application key are corrected.
 - 2026-07-29: Task 3 completed. Live B2 `PUT`, `HEAD`, `GET`, metadata, hash, and prefix listing all passed against `generative-s3-origin-demo`.
 - 2026-07-29: Task 4 completed. Added strict `rules.json` parsing, anchored glob matching, `{key}` prompt rendering, canonical SHA-256 rule hashes, allowlisted-prefix enforcement, and rejection of unsafe asset keys.
+- 2026-07-29: Task 5 completed. Added `/assets/{key}`, B2-first hit handling, per-key miss locking, deterministic valid PNG fixture generation, final-object metadata, and `X-Origin-Cache`, run ID, and asset hash response headers.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
-- Task 5 next: build `/assets/{key}` with a real B2 hit path, deterministic generated fixture on miss, and `X-Origin-Cache` proof headers.
+- Task 6 next: replace the deterministic fixture with a live Genblaze image pipeline and persist provider/model and manifest evidence.
