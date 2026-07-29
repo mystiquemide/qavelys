@@ -22,10 +22,16 @@ docker run --rm --env-file .env.local \
 The image health check calls `/health`. The process uses `PORT` when the
 platform provides it and defaults to `8000` locally.
 
+## Render deployment shape
+
+The active free production path is one Render Docker web service. B2 remains
+the state store, so no database or disk is needed. See
+[Deploy on Render](/docs/render-deployment).
+
 ## Railway deployment shape
 
-The active production path is one Railway Docker service with a Railway HTTPS
-domain. B2 remains the state store, so no database or volume is needed. See
+The prepared Railway path is one Docker service with a Railway HTTPS domain.
+It currently requires a paid Railway account. See
 [Deploy on Railway](/docs/railway-deployment).
 
 ## Cloudflare deployment shape

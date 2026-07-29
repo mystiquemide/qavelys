@@ -166,6 +166,7 @@ python scripts/checkpoint.py \
 | `docs/DOCS_INFORMATION_ARCHITECTURE.md` | Portal taxonomy and evidence map |
 | `docs/CLOUDFLARE_DEPLOYMENT.md` | Worker and Container deployment runbook |
 | `docs/RAILWAY_DEPLOYMENT.md` | Railway Docker deployment runbook |
+| `docs/RENDER_DEPLOYMENT.md` | Render free Docker deployment runbook |
 | `docs/cli.md` | QA CLI command reference |
 | `docs/qa.md` | Standard, full, and production QA |
 | `docs/troubleshooting.md` | CLI and deployment troubleshooting |
