@@ -216,6 +216,7 @@ export function LandingHeader({ health, onRetryHealth }: Props) {
                   {(
                     [
                       { label: 'Studio', path: '/studio' },
+                      { label: 'Live demo', path: '/demo' },
                       {
                         label: 'Verified run',
                         path: `/runs/${VERIFIED_PROOF.runId}`,
