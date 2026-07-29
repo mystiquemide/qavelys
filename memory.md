@@ -100,6 +100,7 @@ memory.md
 - 2026-07-29: FastAPI, Starlette, pytest, and python-dotenv were upgraded past reported advisories. Pillow remains at 11.3.0 because current `genblaze-core` 0.3.8 requires Pillow below 12; the backend now avoids parsing over-limit payloads, caps decoded images at 16 million pixels, and rejects malformed candidates individually. This upstream dependency constraint must be rechecked before production.
 - 2026-07-29: Backend operations checkpoint passed. The remote run-integrity command verified existing run `6aed7975-1f92-47c2-a065-252e1c8a1b32`, all receipt/final/manifest/reject/source checks passed, and the 727,998-byte final asset returned as a B2 `HIT`.
 - 2026-07-29: The backend container built successfully, started as unprivileged user `origin`, and returned a secret-safe healthy response. GitHub Backend CI now runs tests, Bandit, tracked-secret scanning, dependency consistency, the documented dependency audit, and a container build.
+- 2026-07-29: GitHub Backend CI run `30446759193` passed all steps in 50 seconds for backend completion commit `34292e5`.
 
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
