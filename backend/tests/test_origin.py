@@ -65,6 +65,12 @@ class MemoryStorage:
         return sorted(key for key in self.objects if key.startswith(prefix))
 
 
+@pytest.fixture(autouse=True)
+def disable_generation_auth_by_default(monkeypatch) -> None:
+    monkeypatch.setenv("ORIGIN_REQUIRE_GENERATION_AUTH", "false")
+    monkeypatch.setenv("ORIGIN_GENERATION_TOKEN", "")
+
+
 def test_first_request_generates_and_second_request_hits_storage(caplog) -> None:
     storage = MemoryStorage()
     service = OriginService(storage, _rule_engine(), DeterministicImageGenerator())
@@ -252,7 +258,7 @@ def test_generation_auth_blocks_unauthorized_writes_but_keeps_reads_public(
 
 def test_required_generation_auth_fails_closed_without_token(monkeypatch) -> None:
     monkeypatch.setenv("ORIGIN_REQUIRE_GENERATION_AUTH", "true")
-    monkeypatch.delenv("ORIGIN_GENERATION_TOKEN", raising=False)
+    monkeypatch.setenv("ORIGIN_GENERATION_TOKEN", "")
     service = OriginService(
         MemoryStorage(),
         _rule_engine(),
