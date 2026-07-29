@@ -136,6 +136,8 @@ def normalize_asset_key(
 ) -> str:
     if not isinstance(raw_key, str) or not raw_key:
         raise InvalidAssetKey("Asset key must be a non-empty string")
+    if len(raw_key.encode("utf-8")) > 512:
+        raise InvalidAssetKey("Asset key exceeds the 512-byte limit")
     if raw_key.startswith("/"):
         raise InvalidAssetKey("Absolute asset keys are not allowed")
     if "\\" in raw_key:
@@ -146,6 +148,10 @@ def normalize_asset_key(
     parts = raw_key.split("/")
     if any(part in {"", ".", ".."} for part in parts):
         raise InvalidAssetKey("Asset key contains an empty or unsafe path segment")
+    if any(len(part.encode("utf-8")) > 128 for part in parts):
+        raise InvalidAssetKey("Asset key contains a segment over 128 bytes")
+    if re.fullmatch(r"[A-Za-z0-9._/-]+", raw_key) is None:
+        raise InvalidAssetKey("Asset key contains unsupported characters")
 
     prefixes = tuple(_normalize_allowed_prefix(prefix) for prefix in allowed_prefixes)
     if not any(raw_key.startswith(prefix) for prefix in prefixes):

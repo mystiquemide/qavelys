@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from collections.abc import Awaitable, Callable
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi.requests import Request
 from fastapi.responses import HTMLResponse
 
 from app.config import get_settings
@@ -25,6 +28,21 @@ app = FastAPI(
 )
 
 
+@app.middleware("http")
+async def add_security_headers(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = (
+        "camera=(), microphone=(), geolocation=()"
+    )
+    return response
+
+
 @app.get("/assets/{key:path}")
 def get_asset(
     key: str,
@@ -41,7 +59,14 @@ def get_asset(
     except B2StorageError as exc:
         raise HTTPException(status_code=502, detail="B2 storage request failed") from exc
     except MediaGenerationError as exc:
-        raise HTTPException(status_code=502, detail="Media generation failed") from exc
+        raise HTTPException(
+            status_code=502,
+            detail="Media generation failed",
+            headers={
+                "X-Origin-Run-Id": exc.run_id,
+                "X-Origin-Receipt": f"/api/runs/{exc.run_id}",
+            },
+        ) from exc
     except GenerationRateLimitExceeded as exc:
         raise HTTPException(
             status_code=429,
@@ -85,6 +110,17 @@ def get_run(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RunNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except B2StorageError as exc:
+        raise HTTPException(status_code=502, detail="B2 storage request failed") from exc
+
+
+@app.get("/api/runs")
+def list_runs(
+    limit: int = Query(default=20, ge=1, le=100),
+    service: OriginService = Depends(get_origin_service),
+) -> dict[str, object]:
+    try:
+        return service.list_runs(limit)
     except B2StorageError as exc:
         raise HTTPException(status_code=502, detail="B2 storage request failed") from exc
 

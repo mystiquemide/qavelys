@@ -56,6 +56,8 @@ class StorageAdapter(Protocol):
         metadata: dict[str, str] | None = None,
     ) -> ObjectInfo: ...
 
+    def list_prefix(self, prefix: str) -> list[str]: ...
+
 
 @dataclass(frozen=True)
 class OriginResult:
@@ -214,9 +216,7 @@ class OriginService:
 
     def get_run(self, raw_run_id: str) -> dict[str, object]:
         run_id = _normalize_run_id(raw_run_id)
-        stored = self.storage.get_object(f"receipts/{run_id}.json")
-        if stored is None:
-            raise RunNotFound(f"Run {run_id!r} was not found")
+        _, stored = self._load_receipt(run_id)
         try:
             payload = json.loads(stored.body)
         except json.JSONDecodeError as exc:
@@ -225,12 +225,59 @@ class OriginService:
             raise RunNotFound(f"Run {run_id!r} has an invalid receipt")
         return payload
 
+    def list_runs(self, limit: int = 20) -> dict[str, object]:
+        if not 1 <= limit <= 100:
+            raise ValueError("Run list limit must be between 1 and 100")
+        keys = self.storage.list_prefix("receipts/")
+        receipt_keys = [
+            key
+            for key in keys
+            if re.fullmatch(r"receipts/(?:errors/)?[A-Za-z0-9_-]{1,100}\.json", key)
+        ]
+        runs: list[dict[str, object]] = []
+        for key in receipt_keys:
+            stored = self.storage.get_object(key)
+            if stored is None:
+                continue
+            try:
+                payload = json.loads(stored.body)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(payload, dict):
+                continue
+            genblaze = payload.get("genblaze", {})
+            runs.append(
+                {
+                    "run_id": payload.get("run_id", ""),
+                    "asset_key": payload.get("asset_key", ""),
+                    "status": payload.get("status", ""),
+                    "timestamp": payload.get(
+                        "completed_at",
+                        payload.get("failed_at", ""),
+                    ),
+                    "provider": (
+                        genblaze.get("provider", "")
+                        if isinstance(genblaze, dict)
+                        else ""
+                    ),
+                    "model": (
+                        genblaze.get("model", "")
+                        if isinstance(genblaze, dict)
+                        else ""
+                    ),
+                    "receipt_key": key,
+                    "receipt_sha256": stored.sha256,
+                }
+            )
+        runs.sort(key=lambda item: str(item["timestamp"]), reverse=True)
+        return {
+            "runs": runs[:limit],
+            "count": min(len(runs), limit),
+        }
+
     def verify_run(self, raw_run_id: str) -> dict[str, object]:
         run_id = _normalize_run_id(raw_run_id)
-        receipt_key = f"receipts/{run_id}.json"
-        receipt = self.storage.get_object(receipt_key)
-        if receipt is None:
-            raise RunNotFound(f"Run {run_id!r} was not found")
+        receipt_key, receipt = self._load_receipt(run_id)
 
         checks: dict[str, bool] = {}
         checks["receipt_hash"] = (
@@ -248,6 +295,16 @@ class OriginService:
         checks["run_id"] = bool(
             isinstance(payload, dict) and payload.get("run_id") == run_id
         )
+        if isinstance(payload, dict) and payload.get("status") == "failed":
+            checks["failure_status"] = True
+            return {
+                "run_id": run_id,
+                "verified": all(checks.values()),
+                "checks": checks,
+                "receipt_key": receipt_key,
+                "receipt_sha256": receipt.sha256,
+                "final_key": "",
+            }
 
         b2 = payload.get("b2", {}) if isinstance(payload, dict) else {}
         hashes = payload.get("hashes", {}) if isinstance(payload, dict) else {}
@@ -287,6 +344,16 @@ class OriginService:
             "receipt_sha256": receipt.sha256,
             "final_key": final_key,
         }
+
+    def _load_receipt(self, run_id: str) -> tuple[str, StoredObject]:
+        for key in (
+            f"receipts/{run_id}.json",
+            f"receipts/errors/{run_id}.json",
+        ):
+            stored = self.storage.get_object(key)
+            if stored is not None:
+                return key, stored
+        raise RunNotFound(f"Run {run_id!r} was not found")
 
     def _write_success_receipt(
         self,
@@ -523,11 +590,8 @@ class OriginService:
                 "error_type": error.error_type,
             },
         }
-        body = json.dumps(
-            receipt,
-            sort_keys=True,
-            separators=(",", ":"),
-        ).encode()
+        body = _canonical_json(receipt)
+        receipt_sha256 = hashlib.sha256(body).hexdigest()
         self.storage.put_object(
             f"receipts/errors/{error.run_id}.json",
             body,
@@ -535,6 +599,7 @@ class OriginService:
             metadata={
                 "run-id": error.run_id,
                 "asset-key": rule_match.key,
+                "receipt-sha256": receipt_sha256,
                 "origin-status": "failed",
             },
         )

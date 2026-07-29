@@ -204,6 +204,7 @@ metadata and on the final object. This avoids a self-referential hash.
 | Endpoint | Method | Purpose |
 |---|---|---|
 | `/assets/{key:path}` | `GET` | Serve existing B2 final object or generate on miss |
+| `/api/runs?limit=20` | `GET` | List recent success and failure receipts from B2 |
 | `/api/runs/{run_id}` | `GET` | Return receipt JSON |
 | `/api/verify/{run_id}` | `GET` | Recompute and verify receipt/object hashes |
 | `/judge/{run_id}` | `GET` | Human-readable proof page |
@@ -228,11 +229,15 @@ Response headers for `/assets/{key}`:
 
 ## 9. Security and Abuse Boundaries
 
-- Deny keys containing `..`, null bytes, backslashes, absolute paths, or control characters.
+- Deny keys containing unsupported characters, `..`, null bytes, backslashes,
+  absolute paths, control characters, segments over 128 bytes, or total keys
+  over 512 bytes.
 - Restrict V1 generation to allowlisted key prefixes.
 - Never expose B2 write credentials to the browser.
 - Add request limit for demo deployment.
 - Store provider errors in receipts without leaking secrets.
+- Hash failure receipts and expose their safe run IDs through response headers.
+- Send `nosniff`, frame-denial, referrer, and browser-permission headers.
 - Keep `/health` secret-safe.
 
 ## 10. Testing Strategy

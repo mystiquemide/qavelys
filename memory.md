@@ -92,6 +92,10 @@ memory.md
 - 2026-07-29: Live Groq refinement passed with `llama-3.3-70b-versatile`. The bounded check returned a changed generation prompt, a provider request ID, 176 prompt tokens, and 156 completion tokens without exposing prompt or key secrets.
 - 2026-07-29: The complete live backend flow passed for run `6aed7975-1f92-47c2-a065-252e1c8a1b32`: Groq refinement, two Genblaze NVIDIA candidates, one rejected PNG, one promoted PNG, B2 success receipt, second-request `HIT`, and full verification.
 - 2026-07-29: Independent B2 source verification confirmed `sources/6aed7975-1f92-47c2-a065-252e1c8a1b32/input.json` and `rule.json` exist, match their receipt hashes, and carry matching `source-sha256` metadata. `/api/verify` now includes and passes a `sources` integrity check.
+- 2026-07-29: Receipt and API hardening passed with `39 passed in 0.91s`. Tests now start from verified runs and independently tamper with source records, final assets, success receipts, Genblaze manifests, and reject objects; each mutation fails its matching verification check.
+- 2026-07-29: Failed generations now write canonical hashed receipts under `receipts/errors/`, return safe `X-Origin-Run-Id` and receipt lookup headers, and are available through `/api/runs/{run_id}` and `/api/verify/{run_id}` without exposing provider error messages.
+- 2026-07-29: Live B2 run history passed with a five-run sample containing completed and failed runs. `/api/runs?limit=` reads receipt objects directly from B2, excludes by-key pointers, validates limits, and requires no database.
+- 2026-07-29: Asset-key hardening now enforces allowlisted ASCII path characters, 128-byte path segments, and a 512-byte total limit before B2, Groq, or NVIDIA calls. API responses now include `nosniff`, frame-denial, no-referrer, and browser-permission security headers.
 
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
@@ -121,11 +125,11 @@ memory.md
 - 2026-07-29: Task 9 completed. Added a responsive server-rendered `/judge/{run_id}` proof page driven by live B2 receipt and verification data, with the generated final asset as the primary visual and no separate frontend data store.
 - 2026-07-29: Backend hardening checkpoint completed while Task 10 UI remains paused. The configured `ORIGIN_MAX_GENERATIONS_PER_MINUTE` now applies only to new B2 misses, concurrent duplicate requests remain idempotent, and idle key locks are cleaned up.
 - 2026-07-29: Groq and B2 source-provenance backend checkpoint completed. Groq is accurately implemented as a bounded pre-Genblaze prompt refiner, not mislabeled as a Genblaze provider. Every completed run stores original/refined prompt provenance and the canonical matched rule under `sources/{run_id}/`, and receipt verification covers both source hashes.
+- 2026-07-29: Receipt, API, and request-boundary hardening checkpoint completed. Both success and failure receipts are API-accessible and hash-verifiable, B2-backed run history is available, artifact-specific tamper checks are covered, and unsafe key shapes are rejected before external calls.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
 - Keep Task 10 demo UI paused until the user explicitly resumes frontend work.
-- Harden receipt and verification failure cases for tampered manifests, rejects, and receipts.
 - Run dependency, secret, and backend security audits.
 - Complete backend operational scripts and accurate API documentation.
 - Document or apply a B2 lifecycle policy for `rejects/` only after explicit approval because it deletes stored objects over time.

@@ -48,6 +48,21 @@ def test_rejects_unsafe_or_disallowed_keys(key: str) -> None:
         normalize_asset_key(key, allowed_prefixes=("product/",))
 
 
+@pytest.mark.parametrize(
+    "key",
+    [
+        f"product/{'a' * 129}.png",
+        f"product/{'a' * 500}.png",
+        "product/hero image.png",
+        "product/héro.png",
+        "product/hero%2Fimage.png",
+    ],
+)
+def test_rejects_oversized_or_unsupported_asset_keys(key: str) -> None:
+    with pytest.raises(InvalidAssetKey):
+        normalize_asset_key(key, allowed_prefixes=("product/",))
+
+
 def test_rule_hash_is_stable_across_json_field_order() -> None:
     payload = _rules_payload()
     reordered = json.loads(json.dumps(payload, sort_keys=True))

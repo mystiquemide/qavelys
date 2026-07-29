@@ -7,6 +7,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from fastapi.testclient import TestClient
+from genblaze_core.models.manifest import Manifest
+from genblaze_core.models.run import Run
 
 from app.generation import (
     DeterministicImageGenerator,
@@ -52,6 +54,9 @@ class MemoryStorage:
             sha256=hashlib.sha256(body).hexdigest(),
         )
         return info
+
+    def list_prefix(self, prefix: str) -> list[str]:
+        return sorted(key for key in self.objects if key.startswith(prefix))
 
 
 def test_first_request_generates_and_second_request_hits_storage() -> None:
@@ -193,10 +198,17 @@ def test_provider_failure_writes_secret_safe_error_receipt() -> None:
         app.dependency_overrides.clear()
 
     assert response.status_code == 502
+    assert response.headers["x-origin-run-id"] == "run_failed_test"
+    assert response.headers["x-origin-receipt"] == "/api/runs/run_failed_test"
     receipt = storage.objects["receipts/errors/run_failed_test.json"]
     assert receipt.info.content_type == "application/json"
+    assert receipt.info.metadata["receipt-sha256"] == receipt.sha256
     assert b"provider_failure" in receipt.body
     assert b"secret-provider-message" not in receipt.body
+    assert service.get_run("run_failed_test")["status"] == "failed"
+    verification = service.verify_run("run_failed_test")
+    assert verification["verified"] is True
+    assert verification["checks"]["failure_status"] is True
 
 
 def test_genblaze_evidence_is_stored_on_promoted_asset() -> None:
@@ -285,6 +297,117 @@ def test_run_receipt_verifies_then_detects_tampered_final_object() -> None:
     assert tampered.json()["checks"]["final_hash"] is False
 
 
+def test_verification_detects_tampered_receipt() -> None:
+    storage = MemoryStorage()
+    service = OriginService(storage, _rule_engine(), DeterministicImageGenerator())
+    result = service.resolve("demo/receipt-tamper.png")
+    receipt_key = f"receipts/{result.run_id}.json"
+    original = storage.objects[receipt_key]
+    payload = json.loads(original.body)
+    payload["status"] = "tampered"
+
+    storage.put_object(
+        receipt_key,
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(),
+        content_type=original.info.content_type,
+        metadata=original.info.metadata,
+    )
+
+    verification = service.verify_run(result.run_id)
+
+    assert verification["verified"] is False
+    assert verification["checks"]["receipt_hash"] is False
+
+
+def test_run_history_lists_success_and_failure_receipts() -> None:
+    storage = MemoryStorage()
+    success_service = OriginService(
+        storage,
+        _rule_engine(),
+        DeterministicImageGenerator(),
+    )
+    success = success_service.resolve("demo/history-success.png")
+    failure_service = OriginService(storage, _rule_engine(), FailingGenerator())
+    try:
+        failure_service.resolve("demo/history-failure.png")
+    except MediaGenerationError:
+        pass
+
+    history = success_service.list_runs(limit=10)
+    app.dependency_overrides[get_origin_service] = lambda: success_service
+    client = TestClient(app)
+    try:
+        endpoint = client.get("/api/runs?limit=1")
+        invalid_limit = client.get("/api/runs?limit=0")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert history["count"] == 2
+    by_id = {item["run_id"]: item for item in history["runs"]}
+    assert by_id[success.run_id]["status"] == "completed"
+    assert by_id["run_failed_test"]["status"] == "failed"
+    assert all(len(item["receipt_sha256"]) == 64 for item in history["runs"])
+    assert endpoint.status_code == 200
+    assert endpoint.json()["count"] == 1
+    assert invalid_limit.status_code == 422
+
+
+def test_verification_detects_tampered_manifest_and_reject() -> None:
+    storage = MemoryStorage()
+    run_id = "run_manifest_tamper_test"
+    manifest_key = "genblaze/runs/origin/manifest.json"
+    reject_key = f"rejects/{run_id}/candidate_1.png"
+    manifest = Manifest.from_run(Run(run_id=run_id))
+    manifest_body = manifest.to_canonical_json().encode()
+    storage.put_object(
+        manifest_key,
+        manifest_body,
+        content_type="application/json",
+    )
+    storage.put_object(
+        reject_key,
+        b"rejected-image-bytes",
+        content_type="image/png",
+    )
+    generator = StaticGenblazeGenerator(
+        run_id=run_id,
+        manifest_sha256=manifest.canonical_hash,
+        reject_key=reject_key,
+    )
+    service = OriginService(storage, _rule_engine(), generator)
+    service.resolve("demo/manifest-tamper.png")
+    assert service.verify_run(run_id)["verified"] is True
+
+    original_manifest = storage.objects[manifest_key]
+    storage.put_object(
+        manifest_key,
+        b"{}",
+        content_type=original_manifest.info.content_type,
+        metadata=original_manifest.info.metadata,
+    )
+    manifest_tampered = service.verify_run(run_id)
+    storage.put_object(
+        manifest_key,
+        original_manifest.body,
+        content_type=original_manifest.info.content_type,
+        metadata=original_manifest.info.metadata,
+    )
+
+    original_reject = storage.objects[reject_key]
+    storage.put_object(
+        reject_key,
+        b"tampered-reject",
+        content_type=original_reject.info.content_type,
+        metadata=original_reject.info.metadata,
+    )
+    reject_tampered = service.verify_run(run_id)
+
+    assert manifest_tampered["verified"] is False
+    assert manifest_tampered["checks"]["manifest"] is False
+    assert reject_tampered["verified"] is False
+    assert reject_tampered["checks"]["rejects"] is False
+
+
 def test_judge_page_renders_verified_run_evidence() -> None:
     storage = MemoryStorage()
     service = OriginService(storage, _rule_engine(), DeterministicImageGenerator())
@@ -331,17 +454,28 @@ class BlockingGenerator:
 
 
 class StaticGenblazeGenerator:
+    def __init__(
+        self,
+        *,
+        run_id: str = "run_genblaze_test",
+        manifest_sha256: str = "a" * 64,
+        reject_key: str = "rejects/run_genblaze_test/candidate_1.png",
+    ) -> None:
+        self.run_id = run_id
+        self.manifest_sha256 = manifest_sha256
+        self.reject_key = reject_key
+
     def generate(self, rule_match: object) -> GeneratedMedia:
         return GeneratedMedia(
             body=b"generated-image-bytes",
             content_type="image/png",
-            run_id="run_genblaze_test",
+            run_id=self.run_id,
             provider="nvidia-image",
             model="black-forest-labs/flux.2-klein-4b",
             manifest_key="genblaze/runs/origin/manifest.json",
-            manifest_sha256="a" * 64,
+            manifest_sha256=self.manifest_sha256,
             winner_candidate_id="candidate_2",
-            reject_keys=("rejects/run_genblaze_test/candidate_1.png",),
+            reject_keys=(self.reject_key,),
             prompt_refinement=PromptRefinement(
                 original_prompt="Create demo/evidence.png",
                 generation_prompt="Refined production image prompt",
