@@ -48,5 +48,5 @@ shows a password-style access-code field. The value stays in `sessionStorage`
 for the current tab and is sent only as a bearer token to the explicit
 generation request. It is never part of the frontend build.
 
-Product behavior and interface constraints are documented in
-`../docs/DESIGN.md` and `../docs/ARCHITECTURE.md`.
+System behavior and interface boundaries are documented in
+`../docs/ARCHITECTURE.md`.
