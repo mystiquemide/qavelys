@@ -259,9 +259,9 @@ and Railway configurations are also maintained. See
 ## Security
 
 Generation credentials stay server-side. Production generation fails closed
-without a configured bearer code, and quotas apply only to new B2 misses. Read
-[SECURITY.md](SECURITY.md) before reporting a vulnerability or exposing a
-deployment.
+without a configured bearer code, and quotas apply only to new B2 misses. Public
+receipts can carry prompt provenance, so confidential prompts must not be sent
+to a public deployment.
 
 ## License
 
