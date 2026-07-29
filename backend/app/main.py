@@ -47,6 +47,9 @@ def get_asset(
         headers["X-Origin-Model"] = result.model
     if result.manifest_key:
         headers["X-Origin-Manifest-Key"] = result.manifest_key
+    if result.winner_candidate_id:
+        headers["X-Origin-Quality-Winner"] = result.winner_candidate_id
+        headers["X-Origin-Reject-Count"] = str(result.reject_count)
     return Response(
         content=result.body,
         media_type=result.content_type,

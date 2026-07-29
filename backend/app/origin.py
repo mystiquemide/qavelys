@@ -50,6 +50,8 @@ class OriginResult:
     provider: str
     model: str
     manifest_key: str
+    winner_candidate_id: str
+    reject_count: int
 
 
 class OriginService:
@@ -105,6 +107,11 @@ class OriginService:
             provider=stored.info.metadata.get("genblaze-provider", ""),
             model=stored.info.metadata.get("genblaze-model", ""),
             manifest_key=stored.info.metadata.get("genblaze-manifest-key", ""),
+            winner_candidate_id=stored.info.metadata.get(
+                "quality-winner-candidate-id",
+                "",
+            ),
+            reject_count=int(stored.info.metadata.get("quality-reject-count", "0")),
         )
 
     def _generate_fixture(
@@ -133,6 +140,10 @@ class OriginService:
             metadata["genblaze-manifest-key"] = generated.manifest_key
         if generated.manifest_sha256:
             metadata["genblaze-manifest-sha256"] = generated.manifest_sha256
+        if generated.winner_candidate_id:
+            metadata["quality-winner-candidate-id"] = generated.winner_candidate_id
+            metadata["quality-reject-count"] = str(len(generated.reject_keys))
+            metadata["quality-status"] = "passed"
         self.storage.put_object(
             final_key,
             generated.body,
@@ -149,6 +160,8 @@ class OriginService:
             provider=generated.provider,
             model=generated.model,
             manifest_key=generated.manifest_key,
+            winner_candidate_id=generated.winner_candidate_id,
+            reject_count=len(generated.reject_keys),
         )
 
     def _write_error_receipt(

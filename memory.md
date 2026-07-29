@@ -76,6 +76,9 @@ memory.md
 - 2026-07-29: Task 6 completed after switching the Genblaze image provider to NVIDIA NIM. `black-forest-labs/flux.1-schnell` timed out in both Genblaze and a bounded direct API check, so the live model was changed to `black-forest-labs/flux.2-klein-4b`.
 - 2026-07-29: Task 6 live origin check passed with `demo/task5-f366d2d7cbae4d1dba3bd825aac59620.png`. First response was `MISS-GENERATED`, second response was `HIT`, run ID was `e25717e9-68c4-4e8b-8905-835008033658`, and both responses returned identical bytes with SHA-256 `a71d0dc6d9521c469c4d53ac01f2518aaca54d003df95ade333f449ddb575568`.
 - 2026-07-29: Independent B2 verification confirmed the promoted object is a real `1328x800` PNG, 1,121,679 bytes, with `nvidia-image` and `black-forest-labs/flux.2-klein-4b` metadata. Its Genblaze manifest exists at `genblaze/runs/origin/2026-07-29/e25717e9-68c4-4e8b-8905-835008033658/manifest.json`. The backend suite passed with `23 passed in 0.68s`.
+- 2026-07-29: Task 7 quality-gate tests passed as part of the full backend suite. Result: `25 passed in 0.73s`, including invalid dimension rejection, winner selection, non-winner evidence, true-format checks, and final-object quality metadata.
+- 2026-07-29: Task 7 live quality-gate check passed with `demo/task5-4ffaa5e3fcd542af8a344c3ffdbd8583.png`. Genblaze generated two NVIDIA candidates in run `8d87ad69-7e4a-46bf-bab3-1d152f5181f5`; `candidate_1` was promoted and `candidate_2` was stored at `rejects/8d87ad69-7e4a-46bf-bab3-1d152f5181f5/candidate_2.png`.
+- 2026-07-29: Independent B2 quality verification confirmed the reject is a different `1328x800` PNG with `origin-status=rejected` and `quality-reasons=not_selected`. The final object records one reject and the winner ID, while the verified Genblaze manifest contains two generation steps. The second origin request returned a B2 `HIT` with matching quality metadata.
 
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
@@ -100,9 +103,10 @@ memory.md
 - 2026-07-29: Task 5 completed. Added `/assets/{key}`, B2-first hit handling, per-key miss locking, deterministic valid PNG fixture generation, final-object metadata, and `X-Origin-Cache`, run ID, and asset hash response headers.
 - 2026-07-29: Task 6 implementation checkpoint completed but live exit criterion remains open. Installed `genblaze` 0.4.5 with `genblaze-core` 0.3.8, `genblaze-gmicloud` 0.3.5, and `genblaze-s3` 0.3.6. Added the live GMI image pipeline, native Genblaze hierarchical B2 sink, manifest verification, candidate hash verification, final promotion evidence, and safe B2 failure receipts.
 - 2026-07-29: Task 6 completed. Replaced the paid GMI adapter with `genblaze-nvidia` 0.3.3 and free NVIDIA NIM generation. Added isolated temporary staging, bounded provider timeouts, a current FLUX.2 model, supported landscape dimensions, and promotion-time image format normalization to prevent mislabeled JPEG bytes from being stored as PNG.
+- 2026-07-29: Task 7 completed. Added deterministic quality checks for image readability, true format, dimensions, and byte size; generated the rule-configured candidate count through Genblaze; ranked passing candidates; promoted one winner; stored every non-winner under the B2 `rejects/` hierarchy with decision metadata; and exposed winner/reject evidence on the origin response.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
-- Start Task 7, quality gate.
-- Validate candidate dimensions, byte size, and true image format before promotion.
-- Store rejected candidates and record quality decisions before selecting the final asset.
+- Start Task 8, receipt and verification.
+- Write a durable success receipt with final, reject, manifest, rule, and quality evidence.
+- Add `/api/runs/{run_id}` and tamper-aware `/api/verify/{run_id}` endpoints.

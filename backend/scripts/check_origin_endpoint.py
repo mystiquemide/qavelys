@@ -16,6 +16,10 @@ def main() -> None:
         raise RuntimeError(f"First origin request failed with status {first.status_code}")
     if first.headers.get("x-origin-cache") != "MISS-GENERATED":
         raise RuntimeError("First origin response was not MISS-GENERATED")
+    if not first.headers.get("x-origin-quality-winner"):
+        raise RuntimeError("First origin response has no quality-gate winner")
+    if int(first.headers.get("x-origin-reject-count", "0")) < 1:
+        raise RuntimeError("First origin response has no rejected candidate")
 
     second = client.get(f"/assets/{key}")
     if second.status_code != 200:
@@ -26,6 +30,10 @@ def main() -> None:
         raise RuntimeError("Stored B2 response differs from generated response")
     if first.headers.get("x-origin-run-id") != second.headers.get("x-origin-run-id"):
         raise RuntimeError("Stored B2 run metadata differs from generated response")
+    if first.headers.get("x-origin-quality-winner") != second.headers.get(
+        "x-origin-quality-winner"
+    ):
+        raise RuntimeError("Stored B2 quality metadata differs from generated response")
     if first.headers.get("x-origin-asset-sha256") != second.headers.get(
         "x-origin-asset-sha256"
     ):
@@ -38,6 +46,8 @@ def main() -> None:
             "first": first.headers["x-origin-cache"],
             "second": second.headers["x-origin-cache"],
             "run_id": first.headers["x-origin-run-id"],
+            "winner": first.headers["x-origin-quality-winner"],
+            "reject_count": int(first.headers["x-origin-reject-count"]),
             "bytes": len(first.content),
             "sha256": first.headers["x-origin-asset-sha256"],
         }

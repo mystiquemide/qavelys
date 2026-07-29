@@ -13,6 +13,11 @@ from genblaze_s3 import S3StorageBackend
 from PIL import Image, ImageDraw
 
 from app.config import Settings
+from app.quality import (
+    ImageCandidate,
+    QualityOutcome,
+    evaluate_image_candidates,
+)
 from app.rules import RuleMatch
 from app.storage import B2StorageClient
 
@@ -26,6 +31,9 @@ class GeneratedMedia:
     model: str
     manifest_key: str
     manifest_sha256: str
+    winner_candidate_id: str = ""
+    reject_keys: tuple[str, ...] = ()
+    quality_outcome: QualityOutcome | None = None
 
 
 class MediaGenerator(Protocol):
@@ -80,13 +88,13 @@ class GenblazeImageGenerator:
 
         try:
             with TemporaryDirectory(prefix="genblaze-nvidia-") as output_dir:
-                result = (
-                    Pipeline(
-                        "generative-s3-origin-image",
-                        tenant_id="origin",
-                        preflight=False,
-                    )
-                    .step(
+                pipeline = Pipeline(
+                    "generative-s3-origin-image",
+                    tenant_id="origin",
+                    preflight=False,
+                )
+                for candidate_index in range(rule_match.rule.candidate_count):
+                    pipeline.step(
                         NvidiaImageProvider(
                             api_key=self.settings.nvidia_api_key,
                             http_timeout=60,
@@ -100,17 +108,18 @@ class GenblazeImageGenerator:
                         height=_dimensions(rule_match)[1],
                         samples=1,
                         steps=4,
+                        seed=candidate_index + 1,
                         metadata={
                             "asset_key": rule_match.key,
+                            "candidate_id": f"candidate_{candidate_index + 1}",
                             "rule_id": rule_match.rule.id,
                             "rule_sha256": rule_match.rule_sha256,
                         },
                     )
-                    .run(
-                        sink=sink,
-                        timeout=self.settings.genblaze_timeout_seconds,
-                        max_retries=1,
-                    )
+                result = pipeline.run(
+                    sink=sink,
+                    timeout=self.settings.genblaze_timeout_seconds,
+                    max_retries=1,
                 )
         except Exception as exc:
             raise MediaGenerationError(
@@ -121,21 +130,14 @@ class GenblazeImageGenerator:
                 error_type=type(exc).__name__,
             ) from exc
 
-        if result.failed_steps():
+        successful_steps = tuple(step for step in result.run.steps if step.assets)
+        if not successful_steps:
             raise MediaGenerationError(
-                "Genblaze provider step failed",
+                "All Genblaze provider steps failed",
                 run_id=result.run.run_id,
                 provider=self.provider_name,
                 model=model,
                 error_type="provider_failure",
-            )
-        if not result.run.steps or not result.run.steps[0].assets:
-            raise MediaGenerationError(
-                "Genblaze returned no image asset",
-                run_id=result.run.run_id,
-                provider=self.provider_name,
-                model=model,
-                error_type="missing_asset",
             )
         if not result.manifest.verify():
             raise MediaGenerationError(
@@ -146,56 +148,130 @@ class GenblazeImageGenerator:
                 error_type="manifest_verification_failed",
             )
 
-        asset = result.run.steps[0].assets[0]
+        candidates = tuple(
+            self._load_candidate(
+                step,
+                candidate_index,
+                backend,
+                rule_match,
+                result.run.run_id,
+            )
+            for candidate_index, step in enumerate(successful_steps, start=1)
+        )
+        quality_outcome = evaluate_image_candidates(
+            candidates,
+            rule_match.rule.quality,
+        )
+        reject_keys = self._store_rejects(
+            result.run.run_id,
+            quality_outcome,
+            rule_match,
+        )
+        if quality_outcome.winner is None:
+            raise MediaGenerationError(
+                "No generated candidate passed the quality gate",
+                run_id=result.run.run_id,
+                provider=self.provider_name,
+                model=model,
+                error_type="quality_gate_failed",
+            )
+
+        winner = quality_outcome.winner.candidate
+        return GeneratedMedia(
+            body=winner.body,
+            content_type=rule_match.rule.media_type,
+            run_id=result.run.run_id,
+            provider=winner.provider,
+            model=winner.model,
+            manifest_key=sink.manifest_key_for(result.run),
+            manifest_sha256=result.manifest.canonical_hash,
+            winner_candidate_id=winner.id,
+            reject_keys=reject_keys,
+            quality_outcome=quality_outcome,
+        )
+
+    def _load_candidate(
+        self,
+        step: object,
+        candidate_index: int,
+        backend: S3StorageBackend,
+        rule_match: RuleMatch,
+        run_id: str,
+    ) -> ImageCandidate:
+        asset = step.assets[0]
         asset_key = backend.key_from_url(asset.url)
         if asset_key is None:
             raise MediaGenerationError(
                 "Genblaze asset URL does not map to the configured B2 bucket",
-                run_id=result.run.run_id,
+                run_id=run_id,
                 provider=self.provider_name,
-                model=model,
+                model=step.model,
                 error_type="foreign_asset_url",
             )
         stored = self.storage.get_object(asset_key)
         if stored is None:
             raise MediaGenerationError(
                 "Genblaze asset is missing from B2 after pipeline completion",
-                run_id=result.run.run_id,
+                run_id=run_id,
                 provider=self.provider_name,
-                model=model,
+                model=step.model,
                 error_type="missing_stored_asset",
             )
         if asset.sha256 != stored.sha256:
             raise MediaGenerationError(
                 "Genblaze asset hash does not match B2 bytes",
-                run_id=result.run.run_id,
+                run_id=run_id,
                 provider=self.provider_name,
-                model=model,
+                model=step.model,
                 error_type="asset_hash_mismatch",
             )
 
         try:
-            promoted_body = _encode_for_promotion(
-                stored.body,
-                rule_match.rule.media_type,
-            )
+            body = _encode_for_promotion(stored.body, rule_match.rule.media_type)
         except (OSError, ValueError) as exc:
             raise MediaGenerationError(
-                "Generated image cannot be promoted in the requested format",
-                run_id=result.run.run_id,
+                "Generated image cannot be normalized for the quality gate",
+                run_id=run_id,
                 provider=self.provider_name,
-                model=model,
+                model=step.model,
                 error_type="image_format_error",
             ) from exc
-        return GeneratedMedia(
-            body=promoted_body,
+        return ImageCandidate(
+            id=f"candidate_{candidate_index}",
+            body=body,
             content_type=rule_match.rule.media_type,
-            run_id=result.run.run_id,
-            provider=result.run.steps[0].provider,
-            model=result.run.steps[0].model,
-            manifest_key=sink.manifest_key_for(result.run),
-            manifest_sha256=result.manifest.canonical_hash,
+            provider=step.provider,
+            model=step.model,
         )
+
+    def _store_rejects(
+        self,
+        run_id: str,
+        outcome: QualityOutcome,
+        rule_match: RuleMatch,
+    ) -> tuple[str, ...]:
+        extension = rule_match.rule.quality.required_format
+        keys: list[str] = []
+        for evaluation in outcome.rejected:
+            key = f"rejects/{run_id}/{evaluation.candidate.id}.{extension}"
+            self.storage.put_object(
+                key,
+                evaluation.candidate.body,
+                content_type=evaluation.candidate.content_type,
+                metadata={
+                    "run-id": run_id,
+                    "candidate-id": evaluation.candidate.id,
+                    "quality-passed": str(evaluation.passed).lower(),
+                    "quality-reasons": ",".join(evaluation.reasons),
+                    "width": str(evaluation.width),
+                    "height": str(evaluation.height),
+                    "format": evaluation.format,
+                    "rule-sha256": rule_match.rule_sha256,
+                    "origin-status": "rejected",
+                },
+            )
+            keys.append(key)
+        return tuple(keys)
 
 
 class DeterministicImageGenerator:

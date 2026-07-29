@@ -162,6 +162,8 @@ def test_genblaze_evidence_is_stored_on_promoted_asset() -> None:
     assert metadata["genblaze-model"] == "black-forest-labs/flux.2-klein-4b"
     assert metadata["genblaze-manifest-key"] == "genblaze/runs/origin/manifest.json"
     assert metadata["genblaze-manifest-sha256"] == "a" * 64
+    assert metadata["quality-winner-candidate-id"] == "candidate_2"
+    assert metadata["quality-reject-count"] == "1"
 
 
 class FailingGenerator:
@@ -185,6 +187,8 @@ class StaticGenblazeGenerator:
             model="black-forest-labs/flux.2-klein-4b",
             manifest_key="genblaze/runs/origin/manifest.json",
             manifest_sha256="a" * 64,
+            winner_candidate_id="candidate_2",
+            reject_keys=("rejects/run_genblaze_test/candidate_1.png",),
         )
 
 
