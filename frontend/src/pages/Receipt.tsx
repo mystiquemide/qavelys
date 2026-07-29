@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { fetchAsset, fetchRun, fetchVerify } from '../api/client'
+import { fetchRun, fetchStoredAsset, fetchVerify } from '../api/client'
 import type { HealthState, RunReceipt, VerifyResult } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { EvidenceRows } from '../components/EvidenceRows'
 import { StatusChip } from '../components/StatusChip'
+import { Link } from '../lib/router'
 
 type Props = {
+  runId: string
   health: HealthState
   onRetryHealth?: () => void
 }
 
-export function Receipt({ health, onRetryHealth }: Props) {
-  const { runId } = useParams<{ runId: string }>()
+export function Receipt({ runId, health, onRetryHealth }: Props) {
   const [receipt, setReceipt] = useState<RunReceipt | null>(null)
   const [verify, setVerify] = useState<VerifyResult | null>(null)
   const [imageUrl, setImageUrl] = useState<string | null>(null)
@@ -33,6 +33,7 @@ export function Receipt({ health, onRetryHealth }: Props) {
     ;(async () => {
       setLoading(true)
       setError(null)
+      setImageUrl(null)
       try {
         const [run, verification] = await Promise.all([
           fetchRun(runId, controller.signal),
@@ -41,10 +42,14 @@ export function Receipt({ health, onRetryHealth }: Props) {
         if (cancelled) return
         setReceipt(run)
         setVerify(verification)
+        setLoading(false)
 
         if (run.status === 'completed' && run.asset_key) {
           try {
-            const asset = await fetchAsset(run.asset_key, controller.signal)
+            const asset = await fetchStoredAsset(
+              run.asset_key,
+              controller.signal,
+            )
             if (cancelled) return
             objectUrl = URL.createObjectURL(asset.blob)
             setImageUrl(objectUrl)

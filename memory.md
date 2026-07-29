@@ -159,9 +159,9 @@ memory.md
 - 2026-07-29: Audit fixes + product UI. Removed unused Vite `App.css`/default assets. Rewrote root README (frontend live, demo path, routes). Shipped Origin Studio: seed preload, mode mint, Generate asset, Check B2 cache, evidence, timeline, integrity, history. Live Receipt page with verify. Frontend build green.
 - 2026-07-29: Demo dry-run + hardening. API path: seed HIT, fresh MISS-GENERATED (~42s, run `5000dd80-…`), second request HIT, verify all pass. Playwright 10/10 desktop+mobile (Chromium mobile viewport). Screenshots in `docs/screenshots/`. Report: `docs/DRY_RUN_REPORT.md`. No product bugs found on seed/HIT path.
 - 2026-07-29: UX audit critical fixes. Studio clears proof on mint/mode change; `loadedKey` for captions; no stale HIT/VERIFIED while generating; verifying timeline state; Retry generate; history surfaces `error_type` (backend list_runs); OG tags; GitHub footer link; BrandMark decorative a11y; README screenshots + correct pytest via requirements-dev. Playwright mint-clears-HIT test green. Backend 43 passed.
+- 2026-07-29: Frontend safety and production-readiness checkpoint completed after review. Added a strictly read-only `/api/assets/{key}` B2 route so landing, receipts, history, and cache checks cannot generate or spend provider quota; fixed failed-run retry state; removed the vulnerable router dependency; added same-origin SPA serving and runtime OG URLs to the production container; expanded CI to dependency audit plus 16 deterministic desktop/mobile browser tests; refreshed stable real-B2 proof screenshots; backend now has 45 passing tests.
 
 ## Next Steps
-- Commit and push frontend + docs when ready (if not already).
 - Optional: demo video of landing → studio miss → hit.
 - Submission packaging.
 - Deploy only with explicit approval.

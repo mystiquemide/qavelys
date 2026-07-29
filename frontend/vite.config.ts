@@ -5,6 +5,10 @@ import tailwindcss from '@tailwindcss/vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    // Keep generated frontend files away from the origin's /assets API.
+    assetsDir: 'static',
+  },
   server: {
     port: 5173,
     proxy: {

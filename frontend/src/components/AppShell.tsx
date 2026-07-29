@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { Link, NavLink } from 'react-router-dom'
 import type { HealthState } from '../api/types'
+import { Link, NavLink } from '../lib/router'
 import { BrandMark } from './BrandMark'
 import { HealthPill } from './HealthPill'
 

@@ -32,8 +32,10 @@ docker build -t qavelys .
 docker run --rm --env-file .env.local -p 127.0.0.1:8000:8000 qavelys
 ```
 
-The image runs as an unprivileged user and does not contain `.env.local`,
-tests, docs, scripts, or frontend files.
+The image builds the frontend in a Node stage, copies only `frontend/dist`,
+and serves it from the same FastAPI origin. It runs as an unprivileged user
+and does not contain `.env.local`, tests, docs, scripts, source frontend files,
+or frontend development dependencies.
 
 ## Verification
 
@@ -73,6 +75,7 @@ PYTHONPATH=backend .venv/bin/python backend/scripts/check_b2_storage.py
 |---|---|
 | `GET /health` | Secret-safe configuration status |
 | `GET /assets/{key}` | B2 hit or generated-and-promoted media |
+| `GET /api/assets/{key}` | Read final B2 media only; return 404 without generation |
 | `GET /api/runs?limit=20` | Recent success and failure receipt summaries |
 | `GET /api/runs/{run_id}` | Canonical receipt body |
 | `GET /api/verify/{run_id}` | Recomputed receipt and artifact checks |
@@ -83,6 +86,9 @@ PYTHONPATH=backend .venv/bin/python backend/scripts/check_b2_storage.py
 First-time generation returns `X-Origin-Cache: MISS-GENERATED`. Every later
 request for that key returns `X-Origin-Cache: HIT` from the durable B2 object.
 Generation failures return a safe run ID and receipt URL in response headers.
+Use `/api/assets/{key}` for proof pages, previews, and cache inspection. It
+returns `X-Origin-Read-Only: true` on a hit and never invokes Groq, Genblaze,
+or NVIDIA when the object is absent.
 
 ## B2 Data Layout
 

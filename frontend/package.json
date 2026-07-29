@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "audit": "npm audit --omit=dev",
     "preview": "vite preview",
     "test:e2e": "playwright test",
     "test:e2e:desktop": "playwright test --project=desktop",
@@ -14,8 +15,7 @@
   },
   "dependencies": {
     "react": "^19.2.7",
-    "react-dom": "^19.2.7",
-    "react-router-dom": "^7.18.2"
+    "react-dom": "^19.2.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.0",

@@ -9,6 +9,7 @@ npm install
 npm run dev      # http://127.0.0.1:5173 with API proxy
 npm run build
 npm run preview
+npm run test:e2e # deterministic mocked backend, desktop + mobile
 ```
 
 ## Backend proxy
@@ -35,5 +36,10 @@ Start the backend first:
 | `/` | Landing |
 | `/studio` | Origin studio |
 | `/runs/:runId` | Receipt |
+
+The production Docker image builds `frontend/dist` and serves the SPA from the
+FastAPI origin, including deep-link fallback and runtime absolute OG URLs.
+Only the explicit generate action uses `/assets/{key}`. Read-only UI paths use
+`/api/assets/{key}` and cannot generate on a miss.
 
 See `docs/FRONTEND_PLAN.md` for gates and acceptance criteria.

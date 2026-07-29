@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom'
 import type { RunListItem } from '../api/types'
+import { Link } from '../lib/router'
 import { StatusChip } from './StatusChip'
 
 type Props = {

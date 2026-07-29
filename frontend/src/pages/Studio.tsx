@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import {
   fetchAsset,
   fetchRun,
   fetchRuns,
+  fetchStoredAsset,
   fetchVerify,
 } from '../api/client'
 import type {
@@ -21,6 +21,7 @@ import { PrimaryButton } from '../components/PrimaryButton'
 import { StatusChip } from '../components/StatusChip'
 import { VERIFIED_PROOF } from '../config/proof'
 import { mintAssetKey, MODE_OPTIONS, type StudioMode } from '../lib/keys'
+import { Link } from '../lib/router'
 
 type Props = {
   health: HealthState
@@ -66,6 +67,12 @@ export function Studio({ health, onRetryHealth }: Props) {
     phase === 'checking-cache' ||
     phase === 'loading-seed' ||
     phase === 'verifying'
+  const storageReady =
+    health.status === 'online' && health.data.b2.configured
+  const generationReady =
+    storageReady &&
+    health.status === 'online' &&
+    health.data.genblaze.configured
 
   const replaceImage = useCallback((blob: Blob | null) => {
     if (imageUrlRef.current) {
@@ -112,7 +119,6 @@ export function Studio({ health, onRetryHealth }: Props) {
   }, [])
 
   const loadReceiptBundle = useCallback(async (runId: string) => {
-    setPhase((p) => (p === 'generating' || p === 'checking-cache' ? p : 'verifying'))
     const [run, verification] = await Promise.all([
       fetchRun(runId),
       fetchVerify(runId),
@@ -154,7 +160,7 @@ export function Studio({ health, onRetryHealth }: Props) {
     [loadHistory, loadReceiptBundle, replaceImage],
   )
 
-  // Seed verified run on first paint (no provider spend when B2 HIT).
+  // Seed verified run on first paint through the read-only B2 route.
   useEffect(() => {
     if (health.status === 'checking') return
     if (health.status === 'unavailable') {
@@ -162,6 +168,12 @@ export function Studio({ health, onRetryHealth }: Props) {
       setMessage(
         'Origin service unavailable. Confirm the API is running, then retry.',
       )
+      return
+    }
+    if (!health.data.b2.configured) {
+      setPhase('error')
+      setMessage('Backend is running, but B2 storage is not configured.')
+      void loadHistory()
       return
     }
 
@@ -173,7 +185,7 @@ export function Studio({ health, onRetryHealth }: Props) {
       setPhase('loading-seed')
       setMessage('Loading verified seed asset from B2…')
       try {
-        const asset = await fetchAsset(
+        const asset = await fetchStoredAsset(
           VERIFIED_PROOF.assetKey,
           controller.signal,
         )
@@ -222,7 +234,7 @@ export function Studio({ health, onRetryHealth }: Props) {
   }
 
   const runGenerate = async () => {
-    if (busy || health.status !== 'online') return
+    if (busy || !generationReady) return
     // Clear previous proof so Generating never sits next to HIT/Verified
     setHeaders(null)
     setReceipt(null)
@@ -252,6 +264,7 @@ export function Studio({ health, onRetryHealth }: Props) {
         if (err.headers.runId) {
           try {
             await loadReceiptBundle(err.headers.runId)
+            setPhase('error')
           } catch {
             /* keep error message */
           }
@@ -268,12 +281,12 @@ export function Studio({ health, onRetryHealth }: Props) {
   }
 
   const onCheckCache = async () => {
-    if (busy || !assetKey || health.status !== 'online') return
+    if (busy || !assetKey || !storageReady || loadedKey !== assetKey) return
     // Only check cache for a key we intend to query; do not leave foreign proof attached
     setPhase('checking-cache')
     setMessage('Requesting the same key again…')
     try {
-      const result = await fetchAsset(assetKey)
+      const result = await fetchStoredAsset(assetKey)
       await applyAssetResult(
         assetKey,
         result,
@@ -297,13 +310,17 @@ export function Studio({ health, onRetryHealth }: Props) {
       setPhase('verifying')
       const rec = await loadReceiptBundle(run.run_id)
       const key = rec.asset_key || run.asset_key
-      if (key) {
-        const asset = await fetchAsset(key)
+      if (rec.status === 'completed' && key) {
+        const asset = await fetchStoredAsset(key)
         await applyAssetResult(key, asset, `Loaded run ${run.run_id}.`)
       } else {
         setReceipt(rec)
         setPhase('ready')
-        setMessage('Receipt loaded. No asset key on this run.')
+        setMessage(
+          rec.status === 'failed'
+            ? `Failed run loaded: ${rec.error_type ?? 'generation failed'}. No generation was retried.`
+            : 'Receipt loaded. No stored asset is attached to this run.',
+        )
       }
     } catch (err) {
       setPhase('error')
@@ -496,7 +513,7 @@ export function Studio({ health, onRetryHealth }: Props) {
                       : phase === 'loading-seed'
                         ? 'Loading asset…'
                         : phase === 'awaiting-generate'
-                          ? 'Key is ready. No image for this key until you generate or check cache.'
+                          ? 'Key is ready. No image exists until you generate it.'
                           : 'No asset loaded yet.'}
                   </p>
                 </div>
@@ -570,7 +587,7 @@ export function Studio({ health, onRetryHealth }: Props) {
             <div className="flex flex-wrap gap-3">
               <PrimaryButton
                 onClick={runGenerate}
-                disabled={busy || health.status !== 'online'}
+                disabled={busy || !generationReady}
                 data-testid="generate-btn"
               >
                 {phase === 'generating' ? 'Generating…' : 'Generate asset'}
@@ -578,7 +595,12 @@ export function Studio({ health, onRetryHealth }: Props) {
               <button
                 type="button"
                 data-testid="check-cache-btn"
-                disabled={busy || health.status !== 'online' || !assetKey}
+                disabled={
+                  busy ||
+                  !storageReady ||
+                  !assetKey ||
+                  loadedKey !== assetKey
+                }
                 onClick={onCheckCache}
                 className="border border-border px-5 py-3 text-sm font-semibold text-fg transition-colors hover:border-fg/40 disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -588,7 +610,7 @@ export function Studio({ health, onRetryHealth }: Props) {
                 <button
                   type="button"
                   data-testid="retry-btn"
-                  disabled={health.status !== 'online'}
+                  disabled={!generationReady}
                   onClick={runGenerate}
                   className="border border-brand/40 bg-brand/10 px-5 py-3 text-sm font-semibold text-brand transition-colors hover:bg-brand/15 disabled:opacity-50"
                 >

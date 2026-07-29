@@ -39,7 +39,10 @@ export function HealthPill({ health, onRetry }: Props) {
 
   return (
     <span
-      className="inline-flex items-center gap-2 text-xs font-medium text-ok"
+      className={[
+        'inline-flex items-center gap-2 text-xs font-medium',
+        ready ? 'text-ok' : 'text-fg-muted',
+      ].join(' ')}
       role="status"
       title={
         ready
@@ -47,7 +50,13 @@ export function HealthPill({ health, onRetry }: Props) {
           : 'Backend online; some services not configured'
       }
     >
-      <span className="size-1.5 shrink-0 bg-ok" aria-hidden />
+      <span
+        className={[
+          'size-1.5 shrink-0',
+          ready ? 'bg-ok' : 'bg-fg-muted/50',
+        ].join(' ')}
+        aria-hidden
+      />
       {ready ? 'Online' : 'Backend up'}
     </span>
   )

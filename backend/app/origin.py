@@ -41,6 +41,10 @@ class RunNotFound(LookupError):
     pass
 
 
+class StoredAssetNotFound(LookupError):
+    pass
+
+
 class GenerationRateLimitExceeded(RuntimeError):
     pass
 
@@ -130,6 +134,17 @@ class OriginService:
                 rule_match.rule.id,
             )
             return self._generate_fixture(final_key, rule_match)
+
+    def get_stored_asset(self, raw_key: str) -> OriginResult:
+        key = normalize_asset_key(
+            raw_key,
+            allowed_prefixes=self.rules.allowed_prefixes,
+        )
+        existing = self._load_existing(f"final/{key}", key)
+        if existing is None:
+            raise StoredAssetNotFound(f"Asset key {key!r} is not stored in B2")
+        logger.info("origin_read_only_hit key=%s run_id=%s", key, existing.run_id)
+        return existing
 
     def _load_existing(
         self,

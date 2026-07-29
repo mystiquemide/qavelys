@@ -11,6 +11,12 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 30_000 },
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+  webServer: {
+    command: 'npm run preview -- --host 127.0.0.1 --port 5173',
+    url: baseURL,
+    reuseExistingServer: !process.env.CI,
+    timeout: 60_000,
+  },
   use: {
     baseURL,
     trace: 'on-first-retry',

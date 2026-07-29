@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
 import type { HealthState } from '../api/types'
 import { VERIFIED_PROOF } from '../config/proof'
+import { Link } from '../lib/router'
+import { useNavigate } from '../lib/router-state'
 import { BrandMark } from './BrandMark'
 
 type Props = {
@@ -73,7 +74,9 @@ export function LandingHeader({ health, onRetryHealth }: Props) {
   const healthColor =
     health.status === 'unavailable'
       ? 'bg-danger'
-      : health.status === 'online'
+      : health.status === 'online' &&
+          health.data.b2.configured &&
+          health.data.genblaze.configured
         ? 'bg-ok'
         : 'bg-fg-muted/50'
 

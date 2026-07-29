@@ -67,12 +67,16 @@ Verified seed (no generation cost when already in B2):
 |---|---|---|
 | GET | `/health` | Secret-safe readiness |
 | GET | `/assets/{key}` | B2 hit or generate on miss |
+| GET | `/api/assets/{key}` | Read stored B2 asset only, never generate |
 | GET | `/api/runs?limit=20` | Recent runs |
 | GET | `/api/runs/{run_id}` | Receipt JSON |
 | GET | `/api/verify/{run_id}` | Integrity recompute |
 | GET | `/judge/{run_id}` | Human-readable report HTML |
 
 Allowed key prefixes: `product/`, `demo/`, `social/` (see `rules.json`).
+Only the explicit **Generate asset** action uses `/assets/{key}`. Landing,
+receipt, history, and cache-check views use the read-only `/api/assets/{key}`
+route, so opening proof UI cannot spend provider quota.
 
 ## Screenshots
 

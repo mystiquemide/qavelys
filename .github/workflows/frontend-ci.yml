@@ -37,5 +37,14 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Audit production dependencies
+        run: npm run audit
+
       - name: Typecheck and production build
         run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run deterministic browser tests
+        run: npm run test:e2e

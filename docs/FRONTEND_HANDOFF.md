@@ -49,7 +49,8 @@ Backblaze B2, promotes one final asset, and serves all later requests from B2.
 
 - Preloads verified seed from B2 (`HIT`, no provider spend)
 - Modes: Product / Lifestyle / Social → unique `session-*.png` keys
-- **Generate asset** and **Check B2 cache** with real `/assets/{key}` headers
+- **Generate asset** uses `/assets/{key}`; all proof and cache reads use the
+  non-generating `/api/assets/{key}` route
 - Evidence rail, timeline, integrity checks, history list
 - **Trust fixes:** mint/mode change clears proof; `loadedKey` for captions;
   no stale HIT/VERIFIED while generating; **Retry generate** on failure;
@@ -65,7 +66,8 @@ Backblaze B2, promotes one final asset, and serves all later requests from B2.
 - Playwright e2e: landing, studio seed HIT, mint clears HIT, receipt, CTA nav
   (desktop 1280 + mobile 390 Chromium viewport)
 - Screenshots in `docs/screenshots/`
-- Frontend CI: `.github/workflows/frontend-ci.yml` (lint + build)
+- Frontend CI: `.github/workflows/frontend-ci.yml` (lint, dependency audit,
+  build, and deterministic desktop/mobile Playwright)
 - Backend CI: `.github/workflows/backend-ci.yml` (pytest, bandit, secret scan)
 - Audits: `docs/HALLMARK_AUDIT.md`, `docs/WEBSITE_UX_AUDIT.md`
 - Dry-run report: `docs/DRY_RUN_REPORT.md`
@@ -143,7 +145,8 @@ cd frontend && npm run build
 cd frontend && npm run test:e2e
 ```
 
-Current known green results: **43** backend tests; frontend build + Playwright smoke.
+Current known green results: **45** backend tests; frontend lint, zero-vulnerability
+production dependency audit, production build, and 16 deterministic Playwright tests.
 
 ## 6. API Contract
 
@@ -153,6 +156,7 @@ Base URL local: `http://127.0.0.1:8000` (browser uses relative paths only).
 |---|---|---|
 | `GET` | `/health` | Secret-safe readiness |
 | `GET` | `/assets/{key}` | B2 hit or generate on miss |
+| `GET` | `/api/assets/{key}` | Read final B2 object only; never generate |
 | `GET` | `/api/runs?limit=20` | Recent completed and failed runs (+ `error_type` when present) |
 | `GET` | `/api/runs/{run_id}` | Canonical run receipt |
 | `GET` | `/api/verify/{run_id}` | Recompute receipt and artifact integrity |
@@ -236,7 +240,7 @@ Brand mark: media frame + origin Q (`frontend/public/favicon.svg`, `BrandMark`).
 | No production localhost default | Met (relative paths) |
 | Desktop/mobile screenshots | Met (`docs/screenshots/`) |
 | Playwright primary flow | Met |
-| Frontend build in CI | Met (`frontend-ci.yml`) |
+| Frontend build and browser tests in CI | Met (`frontend-ci.yml`) |
 | memory.md + commit + push | Required at each milestone |
 
 ## 11. Boundaries
@@ -271,6 +275,4 @@ Brand mark: media frame + origin Q (`frontend/public/favicon.svg`, `BrandMark`).
 ## 13. Remaining Optional Work
 
 - Record a 90-second demo video (landing → mint → generate → HIT → verify).
-- Frontend CI e2e against a mocked or real backend (currently build + lint only).
 - Receipt page: proof-above-fold emphasis (image secondary).
-- Production absolute site URL for OG tags if a public deploy goes live.

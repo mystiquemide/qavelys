@@ -106,7 +106,9 @@ export function LandingHero({ health }: Props) {
             <span className="min-w-0 break-all">
               {proofAsset.status === 'ready' && proofAsset.cache
                 ? proofAsset.cache
-                : VERIFIED_PROOF.secondRequest}
+                : proofAsset.status === 'missing'
+                  ? 'UNAVAILABLE'
+                  : 'CHECKING'}
               {' · '}
               {VERIFIED_PROOF.width}×{VERIFIED_PROOF.height}
             </span>

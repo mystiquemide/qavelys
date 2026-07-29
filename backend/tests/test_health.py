@@ -1,3 +1,4 @@
+import app.main as main_module
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -20,3 +21,32 @@ def test_health_is_secret_safe_and_reports_dependencies() -> None:
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["referrer-policy"] == "no-referrer"
+
+
+def test_production_spa_serves_deep_links_and_injects_public_origin(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    dist = tmp_path / "dist"
+    static = dist / "static"
+    static.mkdir(parents=True)
+    (dist / "index.html").write_text(
+        '<meta property="og:url" content="__QAVELYS_ORIGIN__/">',
+        encoding="utf-8",
+    )
+    (static / "app.js").write_text("console.log('qavelys')", encoding="utf-8")
+    monkeypatch.setattr(main_module, "FRONTEND_DIST", dist)
+    client = TestClient(app, base_url="https://qavelys.example")
+
+    studio = client.get("/studio")
+    run = client.get("/runs/example-run")
+    asset = client.get("/static/app.js")
+    unknown_api = client.get("/api/not-a-route")
+
+    assert studio.status_code == 200
+    assert "https://qavelys.example/" in studio.text
+    assert "__QAVELYS_ORIGIN__" not in studio.text
+    assert run.status_code == 200
+    assert asset.status_code == 200
+    assert "qavelys" in asset.text
+    assert unknown_api.status_code == 404

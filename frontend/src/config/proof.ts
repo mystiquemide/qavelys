@@ -22,6 +22,10 @@ export function assetUrl(key: string): string {
   return `/assets/${key}`
 }
 
+export function storedAssetUrl(key: string): string {
+  return `/api/assets/${key}`
+}
+
 export function shortSha(sha: string, head = 12, tail = 8): string {
   if (sha.length <= head + tail + 1) return sha
   return `${sha.slice(0, head)}…${sha.slice(-tail)}`

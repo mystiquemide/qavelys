@@ -89,6 +89,32 @@ def test_first_request_generates_and_second_request_hits_storage(caplog) -> None
     assert "origin_cache_hit" in caplog.text
 
 
+def test_read_only_asset_lookup_never_generates_on_miss() -> None:
+    storage = MemoryStorage()
+    generator = BlockingGenerator()
+    service = OriginService(storage, _rule_engine(), generator)
+    app.dependency_overrides[get_origin_service] = lambda: service
+    client = TestClient(app)
+
+    try:
+        missing = client.get("/api/assets/demo/read-only.png")
+        assert missing.status_code == 404
+        assert generator.count == 0
+        generator.release.set()
+        generated = client.get("/assets/demo/read-only.png")
+        stored = client.get("/api/assets/demo/read-only.png")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert generated.status_code == 200
+    assert generator.count == 1
+    assert stored.status_code == 200
+    assert stored.headers["x-origin-cache"] == "HIT"
+    assert stored.headers["x-origin-read-only"] == "true"
+    assert generator.count == 1
+    assert stored.content == generated.content
+
+
 def test_concurrent_duplicate_requests_generate_only_once() -> None:
     storage = MemoryStorage()
     generator = BlockingGenerator()

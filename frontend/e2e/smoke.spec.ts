@@ -1,12 +1,19 @@
 import { expect, test } from '@playwright/test'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { installMockBackend } from './mock-backend'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const shotsDir = path.join(__dirname, '..', '..', 'docs', 'screenshots')
+const liveProof = process.env.LIVE_PROOF === '1'
+
+async function setupBackend(page: Parameters<typeof installMockBackend>[0]) {
+  if (!liveProof) await installMockBackend(page)
+}
 
 test.describe('Qavelys smoke', () => {
   test('landing shows product story and CTA', async ({ page }, testInfo) => {
+    await setupBackend(page)
     await page.goto('/', { waitUntil: 'networkidle' })
     await expect(page.getByTestId('landing-page')).toBeVisible()
     await expect(page.getByTestId('landing-headline')).toContainText(
@@ -22,18 +29,21 @@ test.describe('Qavelys smoke', () => {
     }))
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1)
 
-    await page.screenshot({
-      path: path.join(
-        shotsDir,
-        `landing-${testInfo.project.name}.png`,
-      ),
-      fullPage: true,
-    })
+    if (liveProof) {
+      await page.screenshot({
+        path: path.join(
+          shotsDir,
+          `landing-${testInfo.project.name}.png`,
+        ),
+        fullPage: true,
+      })
+    }
   })
 
   test('studio loads seed asset and shows HIT evidence', async ({
     page,
   }, testInfo) => {
+    await setupBackend(page)
     await page.goto('/studio')
     await expect(page.getByTestId('studio-page')).toBeVisible()
 
@@ -44,6 +54,10 @@ test.describe('Qavelys smoke', () => {
     await expect(page.getByTestId('chip-hit')).toBeVisible({
       timeout: 30_000,
     })
+    await expect(page.getByTestId('chip-verified')).toBeVisible({
+      timeout: 30_000,
+    })
+    await expect(page.getByText('Loading run history…')).toHaveCount(0)
     await expect(page.getByTestId('generate-btn')).toBeEnabled()
     await expect(page.getByTestId('check-cache-btn')).toBeEnabled()
 
@@ -55,13 +69,16 @@ test.describe('Qavelys smoke', () => {
     )
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1)
 
-    await page.screenshot({
-      path: path.join(shotsDir, `studio-seed-${testInfo.project.name}.png`),
-      fullPage: true,
-    })
+    if (liveProof) {
+      await page.screenshot({
+        path: path.join(shotsDir, `studio-seed-${testInfo.project.name}.png`),
+        fullPage: true,
+      })
+    }
   })
 
   test('receipt page loads verified seed run', async ({ page }, testInfo) => {
+    await setupBackend(page)
     const runId = '3a6e355e-84ee-4049-9a51-96962a5b11b7'
     await page.goto(`/runs/${runId}`)
     await expect(page.getByText('Lineage and integrity')).toBeVisible()
@@ -69,14 +86,18 @@ test.describe('Qavelys smoke', () => {
       timeout: 60_000,
     })
     await expect(page.getByTestId('chip-verified')).toBeVisible()
+    await expect(page.getByText('Loading receipt…')).toHaveCount(0)
 
-    await page.screenshot({
-      path: path.join(shotsDir, `receipt-${testInfo.project.name}.png`),
-      fullPage: true,
-    })
+    if (liveProof) {
+      await page.screenshot({
+        path: path.join(shotsDir, `receipt-${testInfo.project.name}.png`),
+        fullPage: true,
+      })
+    }
   })
 
   test('landing CTA navigates to studio', async ({ page }) => {
+    await installMockBackend(page)
     await page.goto('/')
     await page.getByTestId('hero-open-studio').click()
     await expect(page).toHaveURL(/\/studio/)
@@ -84,6 +105,7 @@ test.describe('Qavelys smoke', () => {
   })
 
   test('mint new key clears stale HIT proof', async ({ page }) => {
+    await installMockBackend(page)
     await page.goto('/studio')
     await expect(page.getByTestId('studio-image')).toBeVisible({
       timeout: 60_000,
@@ -98,6 +120,35 @@ test.describe('Qavelys smoke', () => {
     await expect(page.getByTestId('studio-message')).toContainText(
       /Nothing loaded for this key/i,
     )
+    await expect(page.getByTestId('check-cache-btn')).toBeDisabled()
+  })
+
+  test('failed history run loads receipt without generation', async ({ page }) => {
+    const state = await installMockBackend(page)
+    await page.goto('/studio')
+    await expect(page.getByText('demo/failed.png')).toBeVisible()
+
+    const failedRun = page
+      .getByRole('listitem')
+      .filter({ hasText: 'demo/failed.png' })
+    await failedRun.getByRole('button', { name: 'Load' }).click()
+
+    await expect(page.getByTestId('studio-message')).toContainText(
+      /No generation was retried/i,
+    )
+    expect(state.generationRequests).toBe(0)
+  })
+
+  test('provider failure keeps retry available after receipt verification', async ({
+    page,
+  }) => {
+    await installMockBackend(page, { generationFails: true })
+    await page.goto('/studio')
+    await expect(page.getByTestId('studio-image')).toBeVisible()
+    await page.getByTestId('mint-key-btn').click()
+    await page.getByTestId('generate-btn').click()
+
+    await expect(page.getByTestId('retry-btn')).toBeVisible()
+    await expect(page.getByTestId('chip-verifying')).toHaveCount(0)
   })
 })
-

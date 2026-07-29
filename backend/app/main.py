@@ -1,20 +1,23 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.requests import Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 
-from app.config import get_settings
+from app.config import PROJECT_ROOT, get_settings
 from app.generation import MediaGenerationError
 from app.judge import render_judge_page
 from app.origin import (
     GenerationRateLimitExceeded,
     InvalidRunId,
     NoMatchingRule,
+    OriginResult,
     OriginService,
     RunNotFound,
+    StoredAssetNotFound,
     get_origin_service,
 )
 from app.rules import InvalidAssetKey, RuleConfigurationError
@@ -26,6 +29,8 @@ app = FastAPI(
     summary="A generative media origin backed by Backblaze B2 and Genblaze.",
     version="0.1.0",
 )
+
+FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 
 
 @app.middleware("http")
@@ -74,6 +79,30 @@ def get_asset(
             headers={"Retry-After": "60"},
         ) from exc
 
+    return _asset_response(result)
+
+
+@app.get("/api/assets/{key:path}")
+def get_stored_asset(
+    key: str,
+    service: OriginService = Depends(get_origin_service),
+) -> Response:
+    """Read a final B2 object without invoking generation on a miss."""
+    try:
+        result = service.get_stored_asset(key)
+    except InvalidAssetKey as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except StoredAssetNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except B2StorageError as exc:
+        raise HTTPException(status_code=502, detail="B2 storage request failed") from exc
+
+    response = _asset_response(result)
+    response.headers["X-Origin-Read-Only"] = "true"
+    return response
+
+
+def _asset_response(result: OriginResult) -> Response:
     headers = {
         "X-Origin-Cache": result.cache_status,
         "X-Origin-Asset-SHA256": result.asset_sha256,
@@ -206,3 +235,32 @@ def health() -> dict[str, object]:
             "max_bytes": settings.quality_gate_max_bytes,
         },
     }
+
+
+@app.get("/{frontend_path:path}", include_in_schema=False)
+def frontend_app(request: Request, frontend_path: str) -> Response:
+    """Serve the production SPA while leaving API routes to FastAPI."""
+    reserved_prefixes = ("api/", "assets/", "judge/", "health", "openapi.json")
+    if frontend_path.startswith(reserved_prefixes):
+        raise HTTPException(status_code=404, detail="API route not found")
+
+    index = FRONTEND_DIST / "index.html"
+    if not index.is_file():
+        raise HTTPException(status_code=404, detail="Frontend build is not installed")
+
+    requested = (FRONTEND_DIST / frontend_path).resolve()
+    try:
+        requested.relative_to(FRONTEND_DIST.resolve())
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Frontend asset not found") from exc
+
+    if frontend_path and requested.is_file():
+        return FileResponse(requested)
+    if frontend_path and Path(frontend_path).suffix:
+        raise HTTPException(status_code=404, detail="Frontend asset not found")
+    public_origin = str(request.base_url).rstrip("/")
+    html = index.read_text(encoding="utf-8").replace(
+        "__QAVELYS_ORIGIN__",
+        public_origin,
+    )
+    return HTMLResponse(html)

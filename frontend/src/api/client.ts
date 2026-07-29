@@ -6,7 +6,7 @@ import type {
   VerifyResult,
 } from './types'
 import { OriginRequestError } from './types'
-import { assetUrl } from '../config/proof'
+import { assetUrl, storedAssetUrl } from '../config/proof'
 
 /**
  * Relative-path API client. In dev, Vite proxies these to the backend.
@@ -81,7 +81,22 @@ export async function fetchAsset(
   key: string,
   signal?: AbortSignal,
 ): Promise<{ blob: Blob; headers: OriginHeaders; contentType: string }> {
-  const response = await fetch(assetUrl(key), {
+  return fetchAssetResponse(assetUrl(key), signal, true)
+}
+
+export async function fetchStoredAsset(
+  key: string,
+  signal?: AbortSignal,
+): Promise<{ blob: Blob; headers: OriginHeaders; contentType: string }> {
+  return fetchAssetResponse(storedAssetUrl(key), signal, false)
+}
+
+async function fetchAssetResponse(
+  path: string,
+  signal: AbortSignal | undefined,
+  generatesOnMiss: boolean,
+): Promise<{ blob: Blob; headers: OriginHeaders; contentType: string }> {
+  const response = await fetch(path, {
     signal,
     headers: { Accept: 'image/*,*/*' },
   })
@@ -94,7 +109,9 @@ export async function fetchAsset(
         ? `Rate limited. Retry after ${headers.retryAfter}s.`
         : 'Rate limited. Try again shortly.'
     } else if (response.status === 404) {
-      message = 'No generation rule matches this key.'
+      message = generatesOnMiss
+        ? 'No generation rule matches this key.'
+        : 'This asset is not currently stored in B2.'
     } else if (response.status === 400) {
       message = 'Invalid asset key.'
     } else if (response.status === 502) {

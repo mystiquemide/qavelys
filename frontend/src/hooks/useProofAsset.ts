@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { assetUrl, VERIFIED_PROOF } from '../config/proof'
+import { fetchStoredAsset } from '../api/client'
+import { VERIFIED_PROOF } from '../config/proof'
 
 type ProofAssetState =
   | { status: 'idle' | 'loading' }
@@ -27,21 +28,14 @@ export function useProofAsset(enabled: boolean): ProofAssetState {
 
     setState({ status: 'loading' })
 
-    fetch(assetUrl(VERIFIED_PROOF.assetKey), {
-      signal: controller.signal,
-      headers: { Accept: 'image/*' },
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error(`Asset request failed (${response.status})`)
-        }
-        const blob = await response.blob()
+    fetchStoredAsset(VERIFIED_PROOF.assetKey, controller.signal)
+      .then(({ blob, headers }) => {
         if (cancelled) return
         objectUrl = URL.createObjectURL(blob)
         setState({
           status: 'ready',
           objectUrl,
-          cache: response.headers.get('X-Origin-Cache'),
+          cache: headers.cache,
         })
       })
       .catch((err: unknown) => {
