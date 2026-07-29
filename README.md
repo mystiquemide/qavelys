@@ -4,11 +4,6 @@ I did not build a prompt-to-image app, a media dashboard, or a file uploader. I
 built a storage origin where a missing asset key generates itself once, proves
 how it was made, and serves from Backblaze B2 forever after.
 
-[![Backend CI](https://github.com/mystiquemide/qavelys/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/mystiquemide/qavelys/actions/workflows/backend-ci.yml)
-[![Frontend CI](https://github.com/mystiquemide/qavelys/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/mystiquemide/qavelys/actions/workflows/frontend-ci.yml)
-[![Cloudflare CI](https://github.com/mystiquemide/qavelys/actions/workflows/cloudflare-ci.yml/badge.svg)](https://github.com/mystiquemide/qavelys/actions/workflows/cloudflare-ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-111111.svg)](LICENSE)
-
 [Open Qavelys](https://qavelys.onrender.com) ·
 [Inspect a verified run](https://qavelys.onrender.com/reports/9f7a1fb0-03c5-4e37-9976-125545cc83a4) ·
 [Read the docs](https://qavelys.onrender.com/docs)
