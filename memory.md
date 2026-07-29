@@ -141,6 +141,7 @@ memory.md
 - 2026-07-29: Backend operations checkpoint completed. Added backend setup/API/security runbooks, a tested public-API integrity checker, secret-safe runtime events, a non-root container, Backend CI, and a reject-only lifecycle proposal. No lifecycle rule was applied and no service was deployed.
 - 2026-07-29: Curl end-to-end backend checkpoint completed. A live prompt-limit failure was captured and verified, fixed at the provider boundary, and followed by a complete live miss-to-generation-to-B2-hit flow with all integrity checks passing.
 - 2026-07-29: Final project name locked as Qavelys. The final validation found no exact web, GitHub, npm, PyPI, DNS, indexed social, phonetic, or indexed trademark collision. Historical B2 bucket and run identifiers remain unchanged because they are infrastructure evidence, not current branding.
+- 2026-07-29: Frontend engineering handoff completed in `docs/FRONTEND_HANDOFF.md`. It records the verified backend evidence, API and header contracts, asset-key rules, same-origin requirement, honest product claims, required interface states, acceptance criteria, security boundaries, and checkpoint policy without exposing secrets.
 
 ## Next Steps
 - Keep Task 10 demo UI paused until the user explicitly resumes frontend work.
