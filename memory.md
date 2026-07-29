@@ -21,6 +21,7 @@
 - Backend first, frontend last.
 - Checkpoint policy: after every milestone or checkpoint, update `memory.md`, commit, and push to the private GitHub repo.
 - GitHub repo policy: private repository, commits authored by MystiqueMide, no AI co-author metadata.
+- Boilerplate decision: `MystiqueMide/boilerplate-ai-saas` was cloned to a temp directory and inspected. It is Next.js/auth/Prisma/OpenAI/Anthropic heavy, so it will not be imported before backend is working. Reuse only lightweight UI/component patterns later if useful.
 - Thin full V1: one complete end-to-end journey from missing object request to stored verified media object.
 - Use B2 S3-compatible API for object existence checks, writes, metadata, hierarchy, and retrieval.
 - Use Genblaze for multi-step generation and provider fallback.
@@ -54,8 +55,9 @@
 - 2026-07-29: API key checkpoint failed. Required Backblaze B2, Genblaze/GMI, OpenAI, and Anthropic env vars were missing. Build paused at the API key gate.
 - 2026-07-29: User asked why OpenAI/Anthropic were required and replaced them with Groq. Env contract now requires `GROQ_API_KEY` instead of OpenAI/Anthropic.
 - 2026-07-29: API key checkpoint passed. Required Backblaze B2, GMI, and Groq variables are present in `.env.local`. Added `.gitignore` to keep local secrets out of commits.
+- 2026-07-29: Step 5 boilerplate check completed. `boilerplate-ai-saas` inspected in temp. Decision: do not import scaffold before backend, because auth/database/frontend code would add unnecessary scope.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
 - Get user approval on Phase 2 docs.
-- Run Step 5/6 repo and tool checks, then build backend first: health, config, B2 adapter, rule engine, origin endpoint.
+- Run Step 6 pre-flight recording tool check, then build backend first: health, config, B2 adapter, rule engine, origin endpoint.
