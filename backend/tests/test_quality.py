@@ -53,6 +53,30 @@ def test_quality_gate_keeps_valid_non_winner_as_reject_evidence() -> None:
     assert outcome.rejected[0].reasons == ("not_selected",)
 
 
+def test_quality_gate_does_not_parse_candidate_over_byte_limit() -> None:
+    oversized = ImageCandidate(
+        id="oversized",
+        body=b"not-an-image" * 100,
+        content_type="image/png",
+        provider="test-provider",
+        model="test-model",
+    )
+
+    outcome = evaluate_image_candidates(
+        (oversized,),
+        QualityRule(
+            min_width=320,
+            min_height=180,
+            max_bytes=100,
+            required_format="png",
+        ),
+    )
+
+    assert outcome.winner is None
+    assert "file_too_large" in outcome.evaluations[0].reasons
+    assert "unreadable_image" not in outcome.evaluations[0].reasons
+
+
 def _candidate(
     candidate_id: str,
     size: tuple[int, int],

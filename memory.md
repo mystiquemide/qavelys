@@ -96,6 +96,8 @@ memory.md
 - 2026-07-29: Failed generations now write canonical hashed receipts under `receipts/errors/`, return safe `X-Origin-Run-Id` and receipt lookup headers, and are available through `/api/runs/{run_id}` and `/api/verify/{run_id}` without exposing provider error messages.
 - 2026-07-29: Live B2 run history passed with a five-run sample containing completed and failed runs. `/api/runs?limit=` reads receipt objects directly from B2, excludes by-key pointers, validates limits, and requires no database.
 - 2026-07-29: Asset-key hardening now enforces allowlisted ASCII path characters, 128-byte path segments, and a 512-byte total limit before B2, Groq, or NVIDIA calls. API responses now include `nosniff`, frame-denial, no-referrer, and browser-permission security headers.
+- 2026-07-29: Backend security audit passed with `41 passed`, no Bandit findings, no tracked credential patterns, no broken Python requirements, and a successful no-generation live B2 check. The existing run API verified true and its asset returned `HIT`.
+- 2026-07-29: FastAPI, Starlette, pytest, and python-dotenv were upgraded past reported advisories. Pillow remains at 11.3.0 because current `genblaze-core` 0.3.8 requires Pillow below 12; the backend now avoids parsing over-limit payloads, caps decoded images at 16 million pixels, and rejects malformed candidates individually. This upstream dependency constraint must be rechecked before production.
 
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
@@ -126,10 +128,11 @@ memory.md
 - 2026-07-29: Backend hardening checkpoint completed while Task 10 UI remains paused. The configured `ORIGIN_MAX_GENERATIONS_PER_MINUTE` now applies only to new B2 misses, concurrent duplicate requests remain idempotent, and idle key locks are cleaned up.
 - 2026-07-29: Groq and B2 source-provenance backend checkpoint completed. Groq is accurately implemented as a bounded pre-Genblaze prompt refiner, not mislabeled as a Genblaze provider. Every completed run stores original/refined prompt provenance and the canonical matched rule under `sources/{run_id}/`, and receipt verification covers both source hashes.
 - 2026-07-29: Receipt, API, and request-boundary hardening checkpoint completed. Both success and failure receipts are API-accessible and hash-verifiable, B2-backed run history is available, artifact-specific tamper checks are covered, and unsafe key shapes are rejected before external calls.
+- 2026-07-29: Backend dependency and security checkpoint completed. Patched framework and tooling versions are pinned, tests run from the repository root, malformed provider images no longer abort valid candidates, and live B2 integrity was reverified without spending generation credits.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
 - Keep Task 10 demo UI paused until the user explicitly resumes frontend work.
-- Run dependency, secret, and backend security audits.
 - Complete backend operational scripts and accurate API documentation.
+- Add backend CI for tests, static checks, secret scanning, and dependency auditing with the documented Genblaze/Pillow exception.
 - Document or apply a B2 lifecycle policy for `rejects/` only after explicit approval because it deletes stored objects over time.

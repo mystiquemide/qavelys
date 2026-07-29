@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -10,6 +11,8 @@ from app.rules import (
     RuleEngine,
     normalize_asset_key,
 )
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_matches_rule_and_renders_prompt() -> None:
@@ -88,7 +91,10 @@ def test_rejects_unknown_prompt_variables() -> None:
 
 
 def test_loads_repository_rules_file() -> None:
-    engine = RuleEngine.from_path("rules.json", allowed_prefixes=("product/", "demo/", "social/"))
+    engine = RuleEngine.from_path(
+        PROJECT_ROOT / "rules.json",
+        allowed_prefixes=("product/", "demo/", "social/"),
+    )
 
     result = engine.match("demo/lifestyle.png")
 

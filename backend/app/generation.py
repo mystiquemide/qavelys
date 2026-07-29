@@ -26,6 +26,9 @@ from app.quality import (
 from app.rules import RuleMatch
 from app.storage import B2StorageClient
 
+MAX_DECODED_IMAGE_PIXELS = 16_000_000
+Image.MAX_IMAGE_PIXELS = MAX_DECODED_IMAGE_PIXELS
+
 
 @dataclass(frozen=True)
 class GeneratedMedia:
@@ -242,16 +245,14 @@ class GenblazeImageGenerator:
                 error_type="asset_hash_mismatch",
             )
 
-        try:
-            body = _encode_for_promotion(stored.body, rule_match.rule.media_type)
-        except (OSError, ValueError) as exc:
-            raise MediaGenerationError(
-                "Generated image cannot be normalized for the quality gate",
-                run_id=run_id,
-                provider=self.provider_name,
-                model=step.model,
-                error_type="image_format_error",
-            ) from exc
+        body = stored.body
+        if len(body) <= rule_match.rule.quality.max_bytes:
+            try:
+                body = _encode_for_promotion(body, rule_match.rule.media_type)
+            except (Image.DecompressionBombError, OSError, ValueError):
+                # Keep bad provider output as reject evidence and evaluate the
+                # remaining candidates instead of failing the whole run.
+                pass
         return ImageCandidate(
             id=f"candidate_{candidate_index}",
             body=body,
@@ -352,6 +353,8 @@ def _dimensions(rule_match: RuleMatch) -> tuple[int, int]:
 
 def _encode_for_promotion(body: bytes, target_media_type: str) -> bytes:
     with Image.open(BytesIO(body)) as image:
+        if image.width * image.height > MAX_DECODED_IMAGE_PIXELS:
+            raise ValueError("Decoded image exceeds the pixel safety limit")
         target_format = {
             "image/jpeg": "JPEG",
             "image/png": "PNG",

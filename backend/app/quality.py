@@ -7,6 +7,9 @@ from PIL import Image, UnidentifiedImageError
 
 from app.rules import QualityRule
 
+MAX_DECODED_IMAGE_PIXELS = 16_000_000
+Image.MAX_IMAGE_PIXELS = MAX_DECODED_IMAGE_PIXELS
+
 
 @dataclass(frozen=True)
 class ImageCandidate:
@@ -76,20 +79,24 @@ def _evaluate(
     height = 0
     image_format = "unknown"
 
-    try:
-        with Image.open(BytesIO(candidate.body)) as image:
-            image.verify()
-            width, height = image.size
-            image_format = (image.format or "unknown").lower()
-    except (OSError, UnidentifiedImageError):
-        reasons.append("unreadable_image")
+    if len(candidate.body) > rule.max_bytes:
+        reasons.append("file_too_large")
+    else:
+        try:
+            with Image.open(BytesIO(candidate.body)) as image:
+                width, height = image.size
+                image_format = (image.format or "unknown").lower()
+                if width * height > MAX_DECODED_IMAGE_PIXELS:
+                    reasons.append("pixel_count_above_limit")
+                else:
+                    image.verify()
+        except (Image.DecompressionBombError, OSError, UnidentifiedImageError):
+            reasons.append("unreadable_image")
 
     if width < rule.min_width:
         reasons.append("width_below_minimum")
     if height < rule.min_height:
         reasons.append("height_below_minimum")
-    if len(candidate.body) > rule.max_bytes:
-        reasons.append("file_too_large")
     if _normalize_format(image_format) != _normalize_format(rule.required_format):
         reasons.append("format_mismatch")
 
