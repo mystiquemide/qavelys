@@ -31,7 +31,8 @@
 - GitHub access: authenticated as mystiquemide.
 - Backblaze B2 keys: missing as of 2026-07-29. `BACKBLAZE_B2_KEY_ID`, `BACKBLAZE_B2_APPLICATION_KEY`, and `BACKBLAZE_B2_BUCKET` were not present in the shell or project env files.
 - Genblaze/provider keys: missing as of 2026-07-29. `GMI_API_KEY` was not present.
-- OpenAI/Anthropic keys: missing as of 2026-07-29. `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` were not present.
+- Groq key: missing as of 2026-07-29. User replaced OpenAI/Anthropic with Groq, so `GROQ_API_KEY` is the required LLM quality/reasoning key.
+- OpenAI/Anthropic keys: removed from required key gate as of 2026-07-29.
 
 ## Known Gotchas
 - S3 signature compatibility may be the highest-risk part of the build. If full signed proxy support slips, ship a public generative origin endpoint first.
@@ -50,11 +51,12 @@
 - 2026-07-29: Hackathon win plan saved to `docs/WIN_PLAN.md`.
 - 2026-07-29: Master Forge Phase 2 created `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/TASKS.md`, and `.env.example`.
 - 2026-07-29: User confirmed operating rules: private GitHub repo, commit/push at every milestone, update `memory.md` at every checkpoint, backend first and frontend last.
-- 2026-07-29: API key checkpoint failed. Required Backblaze B2, Genblaze/GMI, OpenAI, and Anthropic env vars are missing. Build is paused at the API key gate.
+- 2026-07-29: API key checkpoint failed. Required Backblaze B2, Genblaze/GMI, OpenAI, and Anthropic env vars were missing. Build paused at the API key gate.
+- 2026-07-29: User asked why OpenAI/Anthropic were required and replaced them with Groq. Env contract now requires `GROQ_API_KEY` instead of OpenAI/Anthropic.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
 - Get user approval on Phase 2 docs.
-- Add required credentials to a local `.env.local` or shell environment.
+- Add required credentials to a local `.env.local` or shell environment: Backblaze B2, GMI, and Groq.
 - Re-run API key check before backend build.
 - Build backend first after approval: health, config, B2 adapter, rule engine, origin endpoint.
