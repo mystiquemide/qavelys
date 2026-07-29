@@ -4,7 +4,7 @@ Audit date: 2026-07-29
 
 ## Passed Checks
 
-- 41 backend tests pass from the repository root.
+- 43 backend tests pass from the repository root.
 - Bandit reports no findings in `backend/app` or `backend/scripts`.
 - `pip check` reports a consistent dependency graph.
 - Tracked-file credential pattern scan reports no secrets.
@@ -14,6 +14,7 @@ Audit date: 2026-07-29
   size before any provider or storage request.
 - Provider failures return generic public messages and hashed B2 receipts.
 - Candidate parsing is bounded by byte size and a 16-million decoded-pixel cap.
+- Image prompts are normalized and capped at 780 characters before NVIDIA calls.
 
 ## Accepted Dependency Constraint
 

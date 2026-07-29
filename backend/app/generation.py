@@ -16,6 +16,7 @@ from app.config import Settings
 from app.prompting import (
     PromptRefinement,
     PromptRefiner,
+    bound_prompt_refinement,
     build_prompt_refiner,
 )
 from app.quality import (
@@ -89,7 +90,9 @@ class GenblazeImageGenerator:
 
     def generate(self, rule_match: RuleMatch) -> GeneratedMedia:
         model = self.settings.genblaze_image_model
-        prompt_refinement = self.prompt_refiner.refine(rule_match)
+        prompt_refinement = bound_prompt_refinement(
+            self.prompt_refiner.refine(rule_match)
+        )
         backend = S3StorageBackend.for_backblaze(
             self.settings.backblaze_b2_bucket,
             region=self.settings.backblaze_b2_region,

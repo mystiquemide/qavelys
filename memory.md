@@ -101,6 +101,10 @@ memory.md
 - 2026-07-29: Backend operations checkpoint passed. The remote run-integrity command verified existing run `6aed7975-1f92-47c2-a065-252e1c8a1b32`, all receipt/final/manifest/reject/source checks passed, and the 727,998-byte final asset returned as a B2 `HIT`.
 - 2026-07-29: The backend container built successfully, started as unprivileged user `origin`, and returned a secret-safe healthy response. GitHub Backend CI now runs tests, Bandit, tracked-secret scanning, dependency consistency, the documented dependency audit, and a container build.
 - 2026-07-29: GitHub Backend CI run `30446759193` passed all steps in 50 seconds for backend completion commit `34292e5`.
+- 2026-07-29: Full curl end-to-end testing exposed a real provider-boundary bug: Groq could return more than NVIDIA's 800-character prompt limit, causing a verified `provider_failure` receipt for run `2f91024f-7c1b-4e92-b210-bab399e1d2da`.
+- 2026-07-29: The prompt boundary was fixed with a 780-character deterministic cap, whitespace normalization, explicit receipt provenance through `truncated`, and a Groq instruction to stay below 700 characters. The backend suite now passes with `43 passed`.
+- 2026-07-29: The complete patched curl flow passed for run `3a6e355e-84ee-4049-9a51-96962a5b11b7`. The first request returned `MISS-GENERATED`; Groq refinement, two NVIDIA candidates, one reject, one winner, B2 writes, and receipt creation completed. The second request returned `HIT` with byte-identical 423,818-byte PNG content and SHA-256 `e50c57262c5a365df90a21bd1288f6171b6bc595a13eb7fb20c5d4bea045f444`.
+- 2026-07-29: Independent curl verification passed receipt, run ID, final presence/hash/link, Genblaze manifest, reject, and source checks. The promoted image is a valid `1328x800` RGB PNG. Health, OpenAPI, run history, judge proof HTTP, invalid key, missing rule, invalid run ID, and query validation contracts returned expected responses.
 
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
@@ -133,6 +137,7 @@ memory.md
 - 2026-07-29: Receipt, API, and request-boundary hardening checkpoint completed. Both success and failure receipts are API-accessible and hash-verifiable, B2-backed run history is available, artifact-specific tamper checks are covered, and unsafe key shapes are rejected before external calls.
 - 2026-07-29: Backend dependency and security checkpoint completed. Patched framework and tooling versions are pinned, tests run from the repository root, malformed provider images no longer abort valid candidates, and live B2 integrity was reverified without spending generation credits.
 - 2026-07-29: Backend operations checkpoint completed. Added backend setup/API/security runbooks, a tested public-API integrity checker, secret-safe runtime events, a non-root container, Backend CI, and a reject-only lifecycle proposal. No lifecycle rule was applied and no service was deployed.
+- 2026-07-29: Curl end-to-end backend checkpoint completed. A live prompt-limit failure was captured and verified, fixed at the provider boundary, and followed by a complete live miss-to-generation-to-B2-hit flow with all integrity checks passing.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.

@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
 from groq import Groq
 
 from app.config import Settings
 from app.rules import RuleMatch
+
+MAX_IMAGE_PROMPT_CHARS = 780
 
 
 @dataclass(frozen=True)
@@ -21,6 +23,7 @@ class PromptRefinement:
     request_id: str = ""
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    truncated: bool = False
 
 
 class PromptRefiner(Protocol):
@@ -56,6 +59,7 @@ class GroqPromptRefiner:
                             "Preserve the requested subject and intent. Add concrete "
                             "composition, lighting, camera, material, and negative-space "
                             "details. Do not add text, logos, watermarks, or new claims. "
+                            "Keep the refined prompt under 700 characters. "
                             'Return one JSON object with only "refined_prompt".'
                         ),
                     },
@@ -75,7 +79,7 @@ class GroqPromptRefiner:
                 ],
                 response_format={"type": "json_object"},
                 temperature=0.2,
-                max_completion_tokens=320,
+                max_completion_tokens=240,
             )
             content = response.choices[0].message.content
             payload = json.loads(content or "")
@@ -133,6 +137,26 @@ class PassthroughPromptRefiner:
             model=self.model,
             error_type=self.error_type,
         )
+
+
+def bound_prompt_refinement(
+    refinement: PromptRefinement,
+    *,
+    max_chars: int = MAX_IMAGE_PROMPT_CHARS,
+) -> PromptRefinement:
+    prompt = " ".join(refinement.generation_prompt.split())
+    if len(prompt) <= max_chars:
+        return replace(refinement, generation_prompt=prompt)
+
+    cutoff = prompt[: max_chars - 3]
+    boundary = cutoff.rfind(" ")
+    if boundary >= max_chars // 2:
+        cutoff = cutoff[:boundary]
+    return replace(
+        refinement,
+        generation_prompt=f"{cutoff.rstrip()}...",
+        truncated=True,
+    )
 
 
 def build_prompt_refiner(settings: Settings) -> PromptRefiner:

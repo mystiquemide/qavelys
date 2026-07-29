@@ -3,7 +3,12 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
-from app.prompting import GroqPromptRefiner
+from app.prompting import (
+    MAX_IMAGE_PROMPT_CHARS,
+    GroqPromptRefiner,
+    PromptRefinement,
+    bound_prompt_refinement,
+)
 from app.rules import RuleEngine
 
 
@@ -59,6 +64,37 @@ def test_groq_refiner_falls_back_without_leaking_provider_error() -> None:
     assert result.generation_prompt == result.original_prompt
     assert result.error_type == "RuntimeError"
     assert "secret-provider-detail" not in repr(result)
+
+
+def test_bounds_long_refined_prompt_for_image_provider() -> None:
+    refinement = PromptRefinement(
+        original_prompt="Create demo/prompt.png",
+        generation_prompt="detailed scene " * 100,
+        status="refined",
+        provider="groq",
+        model="test-model",
+    )
+
+    result = bound_prompt_refinement(refinement)
+
+    assert len(result.generation_prompt) <= MAX_IMAGE_PROMPT_CHARS
+    assert result.generation_prompt.endswith("...")
+    assert result.truncated is True
+
+
+def test_normalizes_prompt_whitespace_without_marking_truncated() -> None:
+    refinement = PromptRefinement(
+        original_prompt="Create demo/prompt.png",
+        generation_prompt="A studio   image\nwith clean light.",
+        status="refined",
+        provider="groq",
+        model="test-model",
+    )
+
+    result = bound_prompt_refinement(refinement)
+
+    assert result.generation_prompt == "A studio image with clean light."
+    assert result.truncated is False
 
 
 class _FakeCompletions:
