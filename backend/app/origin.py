@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
+
+from genblaze_core.models.manifest import Manifest
 
 from app.config import PROJECT_ROOT, get_settings
 from app.generation import (
@@ -21,6 +24,14 @@ from app.storage import B2StorageClient, ObjectInfo, StoredObject
 
 
 class NoMatchingRule(LookupError):
+    pass
+
+
+class InvalidRunId(ValueError):
+    pass
+
+
+class RunNotFound(LookupError):
     pass
 
 
@@ -52,6 +63,8 @@ class OriginResult:
     manifest_key: str
     winner_candidate_id: str
     reject_count: int
+    receipt_key: str
+    receipt_sha256: str
 
 
 class OriginService:
@@ -112,6 +125,8 @@ class OriginService:
                 "",
             ),
             reject_count=int(stored.info.metadata.get("quality-reject-count", "0")),
+            receipt_key=stored.info.metadata.get("receipt-key", ""),
+            receipt_sha256=stored.info.metadata.get("receipt-sha256", ""),
         )
 
     def _generate_fixture(
@@ -126,6 +141,12 @@ class OriginService:
             raise
 
         asset_sha256 = hashlib.sha256(generated.body).hexdigest()
+        receipt_key, receipt_sha256 = self._write_success_receipt(
+            final_key,
+            rule_match,
+            generated,
+            asset_sha256,
+        )
         metadata = {
             "run-id": generated.run_id,
             "asset-key": rule_match.key,
@@ -135,6 +156,8 @@ class OriginService:
             "generator": generated.provider,
             "genblaze-provider": generated.provider,
             "genblaze-model": generated.model,
+            "receipt-key": receipt_key,
+            "receipt-sha256": receipt_sha256,
         }
         if generated.manifest_key:
             metadata["genblaze-manifest-key"] = generated.manifest_key
@@ -162,7 +185,216 @@ class OriginService:
             manifest_key=generated.manifest_key,
             winner_candidate_id=generated.winner_candidate_id,
             reject_count=len(generated.reject_keys),
+            receipt_key=receipt_key,
+            receipt_sha256=receipt_sha256,
         )
+
+    def get_run(self, raw_run_id: str) -> dict[str, object]:
+        run_id = _normalize_run_id(raw_run_id)
+        stored = self.storage.get_object(f"receipts/{run_id}.json")
+        if stored is None:
+            raise RunNotFound(f"Run {run_id!r} was not found")
+        try:
+            payload = json.loads(stored.body)
+        except json.JSONDecodeError as exc:
+            raise RunNotFound(f"Run {run_id!r} has an unreadable receipt") from exc
+        if not isinstance(payload, dict):
+            raise RunNotFound(f"Run {run_id!r} has an invalid receipt")
+        return payload
+
+    def verify_run(self, raw_run_id: str) -> dict[str, object]:
+        run_id = _normalize_run_id(raw_run_id)
+        receipt_key = f"receipts/{run_id}.json"
+        receipt = self.storage.get_object(receipt_key)
+        if receipt is None:
+            raise RunNotFound(f"Run {run_id!r} was not found")
+
+        checks: dict[str, bool] = {}
+        checks["receipt_hash"] = (
+            receipt.sha256 == receipt.info.metadata.get("receipt-sha256")
+        )
+        try:
+            payload = json.loads(receipt.body)
+        except json.JSONDecodeError:
+            return {
+                "run_id": run_id,
+                "verified": False,
+                "checks": {**checks, "receipt_json": False},
+            }
+        checks["receipt_json"] = isinstance(payload, dict)
+        checks["run_id"] = bool(
+            isinstance(payload, dict) and payload.get("run_id") == run_id
+        )
+
+        b2 = payload.get("b2", {}) if isinstance(payload, dict) else {}
+        hashes = payload.get("hashes", {}) if isinstance(payload, dict) else {}
+        final_key = b2.get("final_key", "") if isinstance(b2, dict) else ""
+        final = self.storage.get_object(final_key) if isinstance(final_key, str) else None
+        checks["final_present"] = final is not None
+        checks["final_hash"] = bool(
+            final
+            and isinstance(hashes, dict)
+            and final.sha256 == hashes.get("asset_sha256")
+            and final.info.metadata.get("asset-sha256") == final.sha256
+        )
+        checks["final_receipt_link"] = bool(
+            final
+            and final.info.metadata.get("receipt-key") == receipt_key
+            and final.info.metadata.get("receipt-sha256") == receipt.sha256
+        )
+
+        genblaze = payload.get("genblaze", {}) if isinstance(payload, dict) else {}
+        manifest_key = (
+            genblaze.get("manifest_key", "") if isinstance(genblaze, dict) else ""
+        )
+        manifest_hash = (
+            genblaze.get("manifest_sha256", "") if isinstance(genblaze, dict) else ""
+        )
+        checks["manifest"] = self._verify_manifest(manifest_key, manifest_hash)
+
+        rejects = b2.get("rejects", []) if isinstance(b2, dict) else []
+        checks["rejects"] = self._verify_rejects(rejects)
+        return {
+            "run_id": run_id,
+            "verified": all(checks.values()),
+            "checks": checks,
+            "receipt_key": receipt_key,
+            "receipt_sha256": receipt.sha256,
+            "final_key": final_key,
+        }
+
+    def _write_success_receipt(
+        self,
+        final_key: str,
+        rule_match: RuleMatch,
+        generated: GeneratedMedia,
+        asset_sha256: str,
+    ) -> tuple[str, str]:
+        receipt_key = f"receipts/{generated.run_id}.json"
+        reject_entries = []
+        for key in generated.reject_keys:
+            stored = self.storage.get_object(key)
+            reject_entries.append(
+                {
+                    "key": key,
+                    "sha256": stored.sha256 if stored else "",
+                }
+            )
+
+        quality = {
+            "winner_candidate_id": generated.winner_candidate_id,
+            "winner": None,
+            "rejected": [],
+        }
+        if generated.quality_outcome is not None:
+            winner = generated.quality_outcome.winner
+            if winner is not None:
+                quality["winner"] = {
+                    "candidate_id": winner.candidate.id,
+                    "width": winner.width,
+                    "height": winner.height,
+                    "format": winner.format,
+                    "bytes": len(winner.candidate.body),
+                }
+            quality["rejected"] = [
+                {
+                    "candidate_id": item.candidate.id,
+                    "passed": item.passed,
+                    "reasons": list(item.reasons),
+                    "width": item.width,
+                    "height": item.height,
+                    "format": item.format,
+                    "bytes": len(item.candidate.body),
+                }
+                for item in generated.quality_outcome.rejected
+            ]
+
+        receipt = {
+            "schema_version": "1.0",
+            "run_id": generated.run_id,
+            "asset_key": rule_match.key,
+            "status": "completed",
+            "completed_at": datetime.now(UTC).isoformat(),
+            "rule": {
+                "id": rule_match.rule.id,
+                "sha256": rule_match.rule_sha256,
+                "prompt": rule_match.prompt,
+            },
+            "genblaze": {
+                "provider": generated.provider,
+                "model": generated.model,
+                "manifest_key": generated.manifest_key,
+                "manifest_sha256": generated.manifest_sha256,
+            },
+            "b2": {
+                "final_key": final_key,
+                "rejects": reject_entries,
+                "receipt_key": receipt_key,
+            },
+            "quality_gate": quality,
+            "hashes": {
+                "asset_sha256": asset_sha256,
+            },
+        }
+        body = _canonical_json(receipt)
+        receipt_sha256 = hashlib.sha256(body).hexdigest()
+        self.storage.put_object(
+            receipt_key,
+            body,
+            content_type="application/json",
+            metadata={
+                "run-id": generated.run_id,
+                "asset-key": rule_match.key,
+                "receipt-sha256": receipt_sha256,
+                "origin-status": "completed",
+            },
+        )
+        pointer = _canonical_json(
+            {
+                "run_id": generated.run_id,
+                "receipt_key": receipt_key,
+                "receipt_sha256": receipt_sha256,
+            }
+        )
+        self.storage.put_object(
+            f"receipts/by-key/{rule_match.key}.json",
+            pointer,
+            content_type="application/json",
+            metadata={
+                "run-id": generated.run_id,
+                "asset-key": rule_match.key,
+            },
+        )
+        return receipt_key, receipt_sha256
+
+    def _verify_manifest(self, key: object, expected_hash: object) -> bool:
+        if key == "" and expected_hash == "":
+            return True
+        if not isinstance(key, str) or not isinstance(expected_hash, str):
+            return False
+        stored = self.storage.get_object(key)
+        if stored is None:
+            return False
+        try:
+            manifest = Manifest.model_validate_json(stored.body)
+        except (ValueError, TypeError):
+            return False
+        return manifest.verify() and manifest.canonical_hash == expected_hash
+
+    def _verify_rejects(self, rejects: object) -> bool:
+        if not isinstance(rejects, list):
+            return False
+        for item in rejects:
+            if not isinstance(item, dict):
+                return False
+            key = item.get("key")
+            expected_hash = item.get("sha256")
+            if not isinstance(key, str) or not isinstance(expected_hash, str):
+                return False
+            stored = self.storage.get_object(key)
+            if stored is None or stored.sha256 != expected_hash:
+                return False
+        return True
 
     def _write_error_receipt(
         self,
@@ -218,3 +450,21 @@ def get_origin_service() -> OriginService:
     storage = B2StorageClient(settings=settings)
     generator = GenblazeImageGenerator(settings, storage)
     return OriginService(storage, rules, generator)
+
+
+def _canonical_json(payload: dict[str, object]) -> bytes:
+    return json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+    ).encode()
+
+
+def _normalize_run_id(raw_run_id: str) -> str:
+    if not isinstance(raw_run_id, str) or not re.fullmatch(
+        r"[A-Za-z0-9_-]{1,100}",
+        raw_run_id,
+    ):
+        raise InvalidRunId("Run ID contains unsupported characters")
+    return raw_run_id

@@ -79,6 +79,9 @@ memory.md
 - 2026-07-29: Task 7 quality-gate tests passed as part of the full backend suite. Result: `25 passed in 0.73s`, including invalid dimension rejection, winner selection, non-winner evidence, true-format checks, and final-object quality metadata.
 - 2026-07-29: Task 7 live quality-gate check passed with `demo/task5-4ffaa5e3fcd542af8a344c3ffdbd8583.png`. Genblaze generated two NVIDIA candidates in run `8d87ad69-7e4a-46bf-bab3-1d152f5181f5`; `candidate_1` was promoted and `candidate_2` was stored at `rejects/8d87ad69-7e4a-46bf-bab3-1d152f5181f5/candidate_2.png`.
 - 2026-07-29: Independent B2 quality verification confirmed the reject is a different `1328x800` PNG with `origin-status=rejected` and `quality-reasons=not_selected`. The final object records one reject and the winner ID, while the verified Genblaze manifest contains two generation steps. The second origin request returned a B2 `HIT` with matching quality metadata.
+- 2026-07-29: Task 8 receipt and verification tests passed as part of the full backend suite. Result: `26 passed in 0.74s`. The tamper test verifies a fresh run, changes the final object bytes without changing its metadata, then confirms `/api/verify/{run_id}` fails the final hash check.
+- 2026-07-29: Task 8 live receipt check passed for run `0b6b9812-b07d-4e09-9627-0fbecc816f73`. The receipt SHA-256 is `ecdc1ef816c85118cbe7bbe25692a7aced68a17492552779f672d02abb576515`, and the receipt object metadata, final object metadata, and by-key pointer all reference that same hash.
+- 2026-07-29: Independent live verification passed all checks: canonical receipt hash, receipt JSON, run ID, final object presence and hash, final-to-receipt link, Genblaze manifest canonical hash, and reject object hashes. The receipt includes the rendered prompt, provider/model, winner measurements, reject path/hash, final path, and manifest evidence.
 
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
@@ -104,9 +107,10 @@ memory.md
 - 2026-07-29: Task 6 implementation checkpoint completed but live exit criterion remains open. Installed `genblaze` 0.4.5 with `genblaze-core` 0.3.8, `genblaze-gmicloud` 0.3.5, and `genblaze-s3` 0.3.6. Added the live GMI image pipeline, native Genblaze hierarchical B2 sink, manifest verification, candidate hash verification, final promotion evidence, and safe B2 failure receipts.
 - 2026-07-29: Task 6 completed. Replaced the paid GMI adapter with `genblaze-nvidia` 0.3.3 and free NVIDIA NIM generation. Added isolated temporary staging, bounded provider timeouts, a current FLUX.2 model, supported landscape dimensions, and promotion-time image format normalization to prevent mislabeled JPEG bytes from being stored as PNG.
 - 2026-07-29: Task 7 completed. Added deterministic quality checks for image readability, true format, dimensions, and byte size; generated the rule-configured candidate count through Genblaze; ranked passing candidates; promoted one winner; stored every non-winner under the B2 `rejects/` hierarchy with decision metadata; and exposed winner/reject evidence on the origin response.
+- 2026-07-29: Task 8 completed. Added canonical success receipts, by-key receipt pointers, receipt SHA-256 metadata on both receipt and final objects, `/api/runs/{run_id}`, and tamper-aware `/api/verify/{run_id}` checks for receipt, final, manifest, and reject integrity.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
-- Start Task 8, receipt and verification.
-- Write a durable success receipt with final, reject, manifest, rule, and quality evidence.
-- Add `/api/runs/{run_id}` and tamper-aware `/api/verify/{run_id}` endpoints.
+- Start Task 9, judge proof page.
+- Show the final asset, B2 paths, Genblaze provider/model, quality decision, hashes, and verification checks in one view.
+- Keep frontend work limited to judge proof and the final demo flow after backend contracts are locked.

@@ -69,6 +69,8 @@ def test_first_request_generates_and_second_request_hits_storage() -> None:
     assert second.headers["x-origin-cache"] == "HIT"
     assert second.headers["x-origin-run-id"] == first.headers["x-origin-run-id"]
     assert second.content == first.content
+    assert first.headers["x-origin-receipt"].startswith("/api/runs/")
+    assert second.headers["x-origin-receipt"] == first.headers["x-origin-receipt"]
     assert storage.objects["final/demo/task5.png"].info.metadata["origin-status"] == "final"
 
 
@@ -164,6 +166,46 @@ def test_genblaze_evidence_is_stored_on_promoted_asset() -> None:
     assert metadata["genblaze-manifest-sha256"] == "a" * 64
     assert metadata["quality-winner-candidate-id"] == "candidate_2"
     assert metadata["quality-reject-count"] == "1"
+    assert metadata["receipt-key"] == "receipts/run_genblaze_test.json"
+    assert len(metadata["receipt-sha256"]) == 64
+
+
+def test_run_receipt_verifies_then_detects_tampered_final_object() -> None:
+    storage = MemoryStorage()
+    service = OriginService(storage, _rule_engine(), DeterministicImageGenerator())
+    app.dependency_overrides[get_origin_service] = lambda: service
+    client = TestClient(app)
+
+    try:
+        generated = client.get("/assets/demo/verify.png")
+        run_id = generated.headers["x-origin-run-id"]
+        receipt = client.get(f"/api/runs/{run_id}")
+        verified = client.get(f"/api/verify/{run_id}")
+
+        final_key = "final/demo/verify.png"
+        original = storage.objects[final_key]
+        storage.put_object(
+            final_key,
+            b"tampered-image",
+            content_type=original.info.content_type,
+            metadata=original.info.metadata,
+        )
+        tampered = client.get(f"/api/verify/{run_id}")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert receipt.status_code == 200
+    assert receipt.json()["schema_version"] == "1.0"
+    assert receipt.json()["rule"]["prompt"] == "Create demo/verify.png"
+    assert receipt.json()["b2"]["final_key"] == "final/demo/verify.png"
+    assert receipt.json()["hashes"]["asset_sha256"] == generated.headers[
+        "x-origin-asset-sha256"
+    ]
+    assert verified.status_code == 200
+    assert verified.json()["verified"] is True
+    assert tampered.status_code == 200
+    assert tampered.json()["verified"] is False
+    assert tampered.json()["checks"]["final_hash"] is False
 
 
 class FailingGenerator:

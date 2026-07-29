@@ -39,6 +39,20 @@ def main() -> None:
     ):
         raise RuntimeError("Stored B2 hash metadata differs from generated response")
 
+    receipt_path = first.headers.get("x-origin-receipt")
+    if not receipt_path:
+        raise RuntimeError("Origin response has no receipt path")
+    receipt = client.get(receipt_path)
+    if receipt.status_code != 200:
+        raise RuntimeError(f"Run receipt failed with status {receipt.status_code}")
+    verification = client.get(f"/api/verify/{first.headers['x-origin-run-id']}")
+    if verification.status_code != 200:
+        raise RuntimeError(
+            f"Run verification failed with status {verification.status_code}"
+        )
+    if verification.json().get("verified") is not True:
+        raise RuntimeError("Run verification checks did not pass")
+
     print(
         {
             "status": "ok",
@@ -48,6 +62,8 @@ def main() -> None:
             "run_id": first.headers["x-origin-run-id"],
             "winner": first.headers["x-origin-quality-winner"],
             "reject_count": int(first.headers["x-origin-reject-count"]),
+            "receipt": receipt_path,
+            "verified": verification.json()["verified"],
             "bytes": len(first.content),
             "sha256": first.headers["x-origin-asset-sha256"],
         }

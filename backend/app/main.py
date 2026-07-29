@@ -4,7 +4,13 @@ from fastapi import Depends, FastAPI, HTTPException, Response
 
 from app.config import get_settings
 from app.generation import MediaGenerationError
-from app.origin import NoMatchingRule, OriginService, get_origin_service
+from app.origin import (
+    InvalidRunId,
+    NoMatchingRule,
+    OriginService,
+    RunNotFound,
+    get_origin_service,
+)
 from app.rules import InvalidAssetKey, RuleConfigurationError
 from app.storage import B2StorageError
 
@@ -50,11 +56,43 @@ def get_asset(
     if result.winner_candidate_id:
         headers["X-Origin-Quality-Winner"] = result.winner_candidate_id
         headers["X-Origin-Reject-Count"] = str(result.reject_count)
+    if result.receipt_key:
+        headers["X-Origin-Receipt"] = f"/api/runs/{result.run_id}"
     return Response(
         content=result.body,
         media_type=result.content_type,
         headers=headers,
     )
+
+
+@app.get("/api/runs/{run_id}")
+def get_run(
+    run_id: str,
+    service: OriginService = Depends(get_origin_service),
+) -> dict[str, object]:
+    try:
+        return service.get_run(run_id)
+    except InvalidRunId as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RunNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except B2StorageError as exc:
+        raise HTTPException(status_code=502, detail="B2 storage request failed") from exc
+
+
+@app.get("/api/verify/{run_id}")
+def verify_run(
+    run_id: str,
+    service: OriginService = Depends(get_origin_service),
+) -> dict[str, object]:
+    try:
+        return service.verify_run(run_id)
+    except InvalidRunId as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RunNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except B2StorageError as exc:
+        raise HTTPException(status_code=502, detail="B2 storage request failed") from exc
 
 
 @app.get("/health")
