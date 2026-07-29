@@ -26,7 +26,7 @@ def _check_asset(
     if not isinstance(asset_key, str) or not asset_key:
         raise RuntimeError("Completed receipt has no asset key")
 
-    response = client.get(f"{base_url}/assets/{quote(asset_key, safe='/')}")
+    response = client.get(f"{base_url}/api/assets/{quote(asset_key, safe='/')}")
     response.raise_for_status()
     body = response.content
     cache_status = response.headers.get("X-Origin-Cache", "")
