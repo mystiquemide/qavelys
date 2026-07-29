@@ -72,7 +72,7 @@ def health() -> dict[str, object]:
             "configured": settings.genblaze_configured,
             "provider_mode": settings.genblaze_provider_mode,
             "default_image_provider": settings.genblaze_default_image_provider,
-            "gmi_api_key_present": settings.gmi_api_key_present,
+            "nvidia_api_key_present": settings.nvidia_api_key_present,
         },
         "groq": {
             "configured": settings.groq_configured,

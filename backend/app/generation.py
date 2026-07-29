@@ -3,11 +3,12 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from io import BytesIO
+from tempfile import TemporaryDirectory
 from typing import Protocol
 from uuid import uuid4
 
 from genblaze_core import KeyStrategy, Modality, ObjectStorageSink, Pipeline
-from genblaze_gmicloud import GMICloudImageProvider
+from genblaze_nvidia import NvidiaImageProvider
 from genblaze_s3 import S3StorageBackend
 from PIL import Image, ImageDraw
 
@@ -49,12 +50,12 @@ class MediaGenerationError(RuntimeError):
 
 
 class GenblazeImageGenerator:
-    provider_name = "gmicloud-image"
+    provider_name = "nvidia-image"
 
     def __init__(self, settings: Settings, storage: B2StorageClient) -> None:
         if not settings.genblaze_configured:
             raise MediaGenerationError(
-                "GMI Cloud configuration is incomplete",
+                "NVIDIA NIM configuration is incomplete",
                 run_id=_failure_run_id(),
                 provider=self.provider_name,
                 model=settings.genblaze_image_model,
@@ -78,31 +79,39 @@ class GenblazeImageGenerator:
         )
 
         try:
-            result = (
-                Pipeline(
-                    "generative-s3-origin-image",
-                    tenant_id="origin",
-                    preflight=True,
+            with TemporaryDirectory(prefix="genblaze-nvidia-") as output_dir:
+                result = (
+                    Pipeline(
+                        "generative-s3-origin-image",
+                        tenant_id="origin",
+                        preflight=False,
+                    )
+                    .step(
+                        NvidiaImageProvider(
+                            api_key=self.settings.nvidia_api_key,
+                            http_timeout=60,
+                            nvcf_timeout=180,
+                            output_dir=output_dir,
+                        ),
+                        model=model,
+                        prompt=rule_match.prompt,
+                        modality=Modality.IMAGE,
+                        width=_dimensions(rule_match)[0],
+                        height=_dimensions(rule_match)[1],
+                        samples=1,
+                        steps=4,
+                        metadata={
+                            "asset_key": rule_match.key,
+                            "rule_id": rule_match.rule.id,
+                            "rule_sha256": rule_match.rule_sha256,
+                        },
+                    )
+                    .run(
+                        sink=sink,
+                        timeout=self.settings.genblaze_timeout_seconds,
+                        max_retries=1,
+                    )
                 )
-                .step(
-                    GMICloudImageProvider(api_key=self.settings.gmi_api_key),
-                    model=model,
-                    prompt=rule_match.prompt,
-                    modality=Modality.IMAGE,
-                    aspect_ratio=_aspect_ratio(rule_match),
-                    number_of_images=1,
-                    metadata={
-                        "asset_key": rule_match.key,
-                        "rule_id": rule_match.rule.id,
-                        "rule_sha256": rule_match.rule_sha256,
-                    },
-                )
-                .run(
-                    sink=sink,
-                    timeout=self.settings.genblaze_timeout_seconds,
-                    max_retries=1,
-                )
-            )
         except Exception as exc:
             raise MediaGenerationError(
                 "Genblaze image generation failed",
@@ -165,9 +174,22 @@ class GenblazeImageGenerator:
                 error_type="asset_hash_mismatch",
             )
 
+        try:
+            promoted_body = _encode_for_promotion(
+                stored.body,
+                rule_match.rule.media_type,
+            )
+        except (OSError, ValueError) as exc:
+            raise MediaGenerationError(
+                "Generated image cannot be promoted in the requested format",
+                run_id=result.run.run_id,
+                provider=self.provider_name,
+                model=model,
+                error_type="image_format_error",
+            ) from exc
         return GeneratedMedia(
-            body=stored.body,
-            content_type=asset.media_type,
+            body=promoted_body,
+            content_type=rule_match.rule.media_type,
             run_id=result.run.run_id,
             provider=result.run.steps[0].provider,
             model=result.run.steps[0].model,
@@ -230,10 +252,27 @@ class DeterministicImageGenerator:
         )
 
 
-def _aspect_ratio(rule_match: RuleMatch) -> str:
+def _dimensions(rule_match: RuleMatch) -> tuple[int, int]:
     width = rule_match.rule.quality.min_width
     height = rule_match.rule.quality.min_height
-    return "1:1" if width == height else "16:9"
+    return (1024, 1024) if width == height else (1328, 800)
+
+
+def _encode_for_promotion(body: bytes, target_media_type: str) -> bytes:
+    with Image.open(BytesIO(body)) as image:
+        target_format = {
+            "image/jpeg": "JPEG",
+            "image/png": "PNG",
+        }.get(target_media_type)
+        if target_format is None:
+            raise ValueError(f"Unsupported promotion media type: {target_media_type}")
+        if image.format == target_format:
+            return body
+
+        output = BytesIO()
+        converted = image.convert("RGB") if target_format == "JPEG" else image
+        converted.save(output, format=target_format, optimize=True)
+        return output.getvalue()
 
 
 def _failure_run_id() -> str:

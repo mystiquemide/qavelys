@@ -155,11 +155,11 @@ def test_genblaze_evidence_is_stored_on_promoted_asset() -> None:
     result = service.resolve("demo/evidence.png")
 
     metadata = storage.objects["final/demo/evidence.png"].info.metadata
-    assert result.provider == "gmicloud-image"
-    assert result.model == "seedream-5.0-lite"
+    assert result.provider == "nvidia-image"
+    assert result.model == "black-forest-labs/flux.2-klein-4b"
     assert result.manifest_key == "genblaze/runs/origin/manifest.json"
-    assert metadata["genblaze-provider"] == "gmicloud-image"
-    assert metadata["genblaze-model"] == "seedream-5.0-lite"
+    assert metadata["genblaze-provider"] == "nvidia-image"
+    assert metadata["genblaze-model"] == "black-forest-labs/flux.2-klein-4b"
     assert metadata["genblaze-manifest-key"] == "genblaze/runs/origin/manifest.json"
     assert metadata["genblaze-manifest-sha256"] == "a" * 64
 
@@ -169,8 +169,8 @@ class FailingGenerator:
         raise MediaGenerationError(
             "secret-provider-message",
             run_id="run_failed_test",
-            provider="gmicloud-image",
-            model="test-model",
+            provider="nvidia-image",
+            model="black-forest-labs/flux.2-klein-4b",
             error_type="provider_failure",
         )
 
@@ -181,8 +181,8 @@ class StaticGenblazeGenerator:
             body=b"generated-image-bytes",
             content_type="image/png",
             run_id="run_genblaze_test",
-            provider="gmicloud-image",
-            model="seedream-5.0-lite",
+            provider="nvidia-image",
+            model="black-forest-labs/flux.2-klein-4b",
             manifest_key="genblaze/runs/origin/manifest.json",
             manifest_sha256="a" * 64,
         )
@@ -197,7 +197,7 @@ def _rule_engine() -> RuleEngine:
                     "match": "demo/*.png",
                     "media_type": "image/png",
                     "prompt_template": "Create {key}",
-                    "providers": ["gmi"],
+                    "providers": ["nvidia"],
                     "candidate_count": 2,
                     "quality": {
                         "min_width": 320,

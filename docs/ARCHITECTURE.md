@@ -110,7 +110,7 @@ Required metadata on final objects:
       "match": "product/*.png",
       "media_type": "image/png",
       "prompt_template": "Create a clean product hero image for {key}. Style: crisp studio lighting, practical ecommerce composition.",
-      "providers": ["gmi"],
+      "providers": ["nvidia"],
       "candidate_count": 2,
       "quality": {
         "min_width": 1024,
@@ -150,7 +150,7 @@ rewritten.
   },
   "genblaze": {
     "pipeline_id": "...",
-    "providers": ["gmi"],
+    "providers": ["nvidia"],
     "models": ["..."],
     "manifest_b2_key": "manifests/run_20260729_abc123/manifest.json"
   },

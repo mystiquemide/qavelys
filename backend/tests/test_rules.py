@@ -89,7 +89,7 @@ def _rules_payload() -> dict[str, object]:
                 "match": "product/*.png",
                 "media_type": "image/png",
                 "prompt_template": "Create an image for {key}",
-                "providers": ["gmi"],
+                "providers": ["nvidia"],
                 "candidate_count": 2,
                 "quality": {
                     "min_width": 1024,

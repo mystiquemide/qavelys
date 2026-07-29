@@ -34,7 +34,7 @@ class Settings:
     genblaze_default_image_provider: str
     genblaze_image_model: str
     genblaze_timeout_seconds: int
-    gmi_api_key: str = field(repr=False)
+    nvidia_api_key: str = field(repr=False)
     groq_api_key_present: bool
     groq_model: str
     quality_gate_enable_model_check: bool
@@ -64,11 +64,11 @@ class Settings:
 
     @property
     def genblaze_configured(self) -> bool:
-        return self.gmi_api_key_present
+        return self.nvidia_api_key_present
 
     @property
-    def gmi_api_key_present(self) -> bool:
-        return bool(self.gmi_api_key)
+    def nvidia_api_key_present(self) -> bool:
+        return bool(self.nvidia_api_key)
 
     @property
     def groq_configured(self) -> bool:
@@ -93,10 +93,16 @@ def get_settings() -> Settings:
         origin_rules_path=os.getenv("ORIGIN_RULES_PATH", "./rules.json").strip(),
         origin_max_generations_per_minute=int(os.getenv("ORIGIN_MAX_GENERATIONS_PER_MINUTE", "10")),
         genblaze_provider_mode=os.getenv("GENBLAZE_PROVIDER_MODE", "live").strip(),
-        genblaze_default_image_provider=os.getenv("GENBLAZE_DEFAULT_IMAGE_PROVIDER", "gmi").strip(),
-        genblaze_image_model=os.getenv("GENBLAZE_IMAGE_MODEL", "seedream-5.0-lite").strip(),
+        genblaze_default_image_provider=os.getenv(
+            "GENBLAZE_DEFAULT_IMAGE_PROVIDER",
+            "nvidia",
+        ).strip(),
+        genblaze_image_model=os.getenv(
+            "GENBLAZE_IMAGE_MODEL",
+            "black-forest-labs/flux.2-klein-4b",
+        ).strip(),
         genblaze_timeout_seconds=int(os.getenv("GENBLAZE_TIMEOUT_SECONDS", "300")),
-        gmi_api_key=os.getenv("GMI_API_KEY", "").strip(),
+        nvidia_api_key=os.getenv("NVIDIA_API_KEY", "").strip(),
         groq_api_key_present=_present("GROQ_API_KEY"),
         groq_model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip(),
         quality_gate_enable_model_check=os.getenv("QUALITY_GATE_ENABLE_MODEL_CHECK", "false").lower()

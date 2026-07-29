@@ -6,7 +6,7 @@
       "media_type": "image/png",
       "prompt_template": "Create a clean product hero image for {key}. Use crisp studio lighting, clear subject separation, and a practical ecommerce composition.",
       "providers": [
-        "gmi"
+        "nvidia"
       ],
       "candidate_count": 2,
       "quality": {
@@ -22,7 +22,7 @@
       "media_type": "image/png",
       "prompt_template": "Create a realistic lifestyle image for {key}. Keep the main subject immediately readable and leave useful negative space for a web layout.",
       "providers": [
-        "gmi"
+        "nvidia"
       ],
       "candidate_count": 2,
       "quality": {
@@ -38,7 +38,7 @@
       "media_type": "image/png",
       "prompt_template": "Create a polished square social image for {key}. Use a strong focal point, clean visual hierarchy, and no generated text.",
       "providers": [
-        "gmi"
+        "nvidia"
       ],
       "candidate_count": 2,
       "quality": {
