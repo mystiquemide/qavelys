@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import Depends, FastAPI, HTTPException, Response
 
 from app.config import get_settings
+from app.generation import MediaGenerationError
 from app.origin import NoMatchingRule, OriginService, get_origin_service
 from app.rules import InvalidAssetKey, RuleConfigurationError
 from app.storage import B2StorageError
@@ -30,6 +31,8 @@ def get_asset(
         raise HTTPException(status_code=500, detail="Generation rules are invalid") from exc
     except B2StorageError as exc:
         raise HTTPException(status_code=502, detail="B2 storage request failed") from exc
+    except MediaGenerationError as exc:
+        raise HTTPException(status_code=502, detail="Media generation failed") from exc
 
     headers = {
         "X-Origin-Cache": result.cache_status,
@@ -38,6 +41,12 @@ def get_asset(
     }
     if result.run_id:
         headers["X-Origin-Run-Id"] = result.run_id
+    if result.provider:
+        headers["X-Origin-Provider"] = result.provider
+    if result.model:
+        headers["X-Origin-Model"] = result.model
+    if result.manifest_key:
+        headers["X-Origin-Manifest-Key"] = result.manifest_key
     return Response(
         content=result.body,
         media_type=result.content_type,

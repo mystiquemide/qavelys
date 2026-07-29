@@ -32,7 +32,9 @@ class Settings:
     origin_max_generations_per_minute: int
     genblaze_provider_mode: str
     genblaze_default_image_provider: str
-    gmi_api_key_present: bool
+    genblaze_image_model: str
+    genblaze_timeout_seconds: int
+    gmi_api_key: str = field(repr=False)
     groq_api_key_present: bool
     groq_model: str
     quality_gate_enable_model_check: bool
@@ -65,6 +67,10 @@ class Settings:
         return self.gmi_api_key_present
 
     @property
+    def gmi_api_key_present(self) -> bool:
+        return bool(self.gmi_api_key)
+
+    @property
     def groq_configured(self) -> bool:
         return self.groq_api_key_present
 
@@ -88,7 +94,9 @@ def get_settings() -> Settings:
         origin_max_generations_per_minute=int(os.getenv("ORIGIN_MAX_GENERATIONS_PER_MINUTE", "10")),
         genblaze_provider_mode=os.getenv("GENBLAZE_PROVIDER_MODE", "live").strip(),
         genblaze_default_image_provider=os.getenv("GENBLAZE_DEFAULT_IMAGE_PROVIDER", "gmi").strip(),
-        gmi_api_key_present=_present("GMI_API_KEY"),
+        genblaze_image_model=os.getenv("GENBLAZE_IMAGE_MODEL", "seedream-5.0-lite").strip(),
+        genblaze_timeout_seconds=int(os.getenv("GENBLAZE_TIMEOUT_SECONDS", "300")),
+        gmi_api_key=os.getenv("GMI_API_KEY", "").strip(),
         groq_api_key_present=_present("GROQ_API_KEY"),
         groq_model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip(),
         quality_gate_enable_model_check=os.getenv("QUALITY_GATE_ENABLE_MODEL_CHECK", "false").lower()

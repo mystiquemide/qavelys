@@ -76,7 +76,14 @@ rejects/{run_id}/{candidate_id}.{ext}
 manifests/{run_id}/manifest.json
 receipts/{run_id}.json
 receipts/by-key/{safe_asset_key}.json
+receipts/errors/{run_id}.json
+genblaze/runs/origin/{date}/{run_id}/manifest.json
+genblaze/runs/origin/{date}/{run_id}/assets/{asset_id}.{ext}
 ```
+
+The `genblaze/` hierarchy is written by Genblaze's native
+`ObjectStorageSink` using `KeyStrategy.HIERARCHICAL`. The origin then reads
+the hash-verified candidate from B2 and promotes a copy to `final/{asset_key}`.
 
 Required metadata on final objects:
 
@@ -88,6 +95,10 @@ Required metadata on final objects:
 | `x-amz-meta-asset-sha256` | SHA-256 of final asset bytes |
 | `x-amz-meta-rule-sha256` | SHA-256 of matched rule |
 | `x-amz-meta-origin-status` | `final` |
+| `x-amz-meta-genblaze-provider` | Genblaze provider adapter |
+| `x-amz-meta-genblaze-model` | Provider model slug |
+| `x-amz-meta-genblaze-manifest-key` | Native Genblaze B2 manifest key |
+| `x-amz-meta-genblaze-manifest-sha256` | Canonical Genblaze manifest hash |
 
 ## 5. Rule Schema
 

@@ -71,6 +71,8 @@ memory.md
 - 2026-07-29: Task 4 rule engine test suite passed as part of the full backend suite. Result: `16 passed in 0.58s`, covering rule match, no match, prompt rendering, unsafe paths, allowlisted prefixes, single-segment glob behavior, rules file loading, schema validation, and stable rule hashing.
 - 2026-07-29: Task 5 full backend suite passed. Result: `20 passed in 0.61s`, covering first-request generation, second-request storage hit, bad keys, missing rules, and serving existing objects after generation rules change.
 - 2026-07-29: Task 5 live origin check passed against B2 with `demo/task5-8382b1d8976a4c6f89826b94aa0e686a.png`. First response was `MISS-GENERATED`, second response was `HIT`, both returned run `run_20260729T095049Z_9f2d53f3ad`, 6,997 identical bytes, and SHA-256 `cede8d4f279c1318e747b62b9a9eb8234286ce0f5c5e82801080f096083ae2cb`.
+- 2026-07-29: Task 6 Genblaze integration tests passed as part of the full backend suite. Result: `22 passed in 0.80s`, covering promoted-asset provider/model/manifest evidence and secret-safe provider failure receipts.
+- 2026-07-29: Task 6 live Genblaze request reached `GMICloudImageProvider` with `seedream-5.0-lite`, but GMI Cloud returned HTTP 402 for insufficient credits. No live image or success manifest was produced. Two secret-safe error receipts were verified under `receipts/errors/` in B2.
 
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
@@ -93,7 +95,10 @@ memory.md
 - 2026-07-29: Task 3 completed. Live B2 `PUT`, `HEAD`, `GET`, metadata, hash, and prefix listing all passed against `generative-s3-origin-demo`.
 - 2026-07-29: Task 4 completed. Added strict `rules.json` parsing, anchored glob matching, `{key}` prompt rendering, canonical SHA-256 rule hashes, allowlisted-prefix enforcement, and rejection of unsafe asset keys.
 - 2026-07-29: Task 5 completed. Added `/assets/{key}`, B2-first hit handling, per-key miss locking, deterministic valid PNG fixture generation, final-object metadata, and `X-Origin-Cache`, run ID, and asset hash response headers.
+- 2026-07-29: Task 6 implementation checkpoint completed but live exit criterion remains open. Installed `genblaze` 0.4.5 with `genblaze-core` 0.3.8, `genblaze-gmicloud` 0.3.5, and `genblaze-s3` 0.3.6. Added the live GMI image pipeline, native Genblaze hierarchical B2 sink, manifest verification, candidate hash verification, final promotion evidence, and safe B2 failure receipts.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
-- Task 6 next: replace the deterministic fixture with a live Genblaze image pipeline and persist provider/model and manifest evidence.
+- Add GMI Cloud inference credits or obtain the hackathon credit allocation.
+- Re-run `backend/scripts/check_origin_endpoint.py` and require a live image candidate, verified Genblaze manifest, promoted final object, then a B2 `HIT`.
+- Do not mark Task 6 complete until the live Genblaze run succeeds.

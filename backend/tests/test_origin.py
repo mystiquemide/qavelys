@@ -4,6 +4,11 @@ import hashlib
 
 from fastapi.testclient import TestClient
 
+from app.generation import (
+    DeterministicImageGenerator,
+    GeneratedMedia,
+    MediaGenerationError,
+)
 from app.main import app
 from app.origin import OriginService, get_origin_service
 from app.rules import RuleEngine
@@ -46,7 +51,7 @@ class MemoryStorage:
 
 def test_first_request_generates_and_second_request_hits_storage() -> None:
     storage = MemoryStorage()
-    service = OriginService(storage, _rule_engine())
+    service = OriginService(storage, _rule_engine(), DeterministicImageGenerator())
     app.dependency_overrides[get_origin_service] = lambda: service
     client = TestClient(app)
 
@@ -68,7 +73,11 @@ def test_first_request_generates_and_second_request_hits_storage() -> None:
 
 
 def test_bad_key_returns_400() -> None:
-    service = OriginService(MemoryStorage(), _rule_engine())
+    service = OriginService(
+        MemoryStorage(),
+        _rule_engine(),
+        DeterministicImageGenerator(),
+    )
     app.dependency_overrides[get_origin_service] = lambda: service
     client = TestClient(app)
 
@@ -81,7 +90,11 @@ def test_bad_key_returns_400() -> None:
 
 
 def test_missing_rule_returns_404() -> None:
-    service = OriginService(MemoryStorage(), _rule_engine())
+    service = OriginService(
+        MemoryStorage(),
+        _rule_engine(),
+        DeterministicImageGenerator(),
+    )
     app.dependency_overrides[get_origin_service] = lambda: service
     client = TestClient(app)
 
@@ -102,7 +115,7 @@ def test_existing_object_is_served_after_generation_rule_changes() -> None:
         content_type="image/jpeg",
         metadata={"run-id": "run_existing"},
     )
-    service = OriginService(storage, _rule_engine())
+    service = OriginService(storage, _rule_engine(), DeterministicImageGenerator())
     app.dependency_overrides[get_origin_service] = lambda: service
     client = TestClient(app)
 
@@ -115,6 +128,64 @@ def test_existing_object_is_served_after_generation_rule_changes() -> None:
     assert response.headers["x-origin-cache"] == "HIT"
     assert response.headers["content-type"] == "image/jpeg"
     assert response.content == body
+
+
+def test_provider_failure_writes_secret_safe_error_receipt() -> None:
+    storage = MemoryStorage()
+    service = OriginService(storage, _rule_engine(), FailingGenerator())
+    app.dependency_overrides[get_origin_service] = lambda: service
+    client = TestClient(app)
+
+    try:
+        response = client.get("/assets/demo/failure.png")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 502
+    receipt = storage.objects["receipts/errors/run_failed_test.json"]
+    assert receipt.info.content_type == "application/json"
+    assert b"provider_failure" in receipt.body
+    assert b"secret-provider-message" not in receipt.body
+
+
+def test_genblaze_evidence_is_stored_on_promoted_asset() -> None:
+    storage = MemoryStorage()
+    service = OriginService(storage, _rule_engine(), StaticGenblazeGenerator())
+
+    result = service.resolve("demo/evidence.png")
+
+    metadata = storage.objects["final/demo/evidence.png"].info.metadata
+    assert result.provider == "gmicloud-image"
+    assert result.model == "seedream-5.0-lite"
+    assert result.manifest_key == "genblaze/runs/origin/manifest.json"
+    assert metadata["genblaze-provider"] == "gmicloud-image"
+    assert metadata["genblaze-model"] == "seedream-5.0-lite"
+    assert metadata["genblaze-manifest-key"] == "genblaze/runs/origin/manifest.json"
+    assert metadata["genblaze-manifest-sha256"] == "a" * 64
+
+
+class FailingGenerator:
+    def generate(self, rule_match: object) -> object:
+        raise MediaGenerationError(
+            "secret-provider-message",
+            run_id="run_failed_test",
+            provider="gmicloud-image",
+            model="test-model",
+            error_type="provider_failure",
+        )
+
+
+class StaticGenblazeGenerator:
+    def generate(self, rule_match: object) -> GeneratedMedia:
+        return GeneratedMedia(
+            body=b"generated-image-bytes",
+            content_type="image/png",
+            run_id="run_genblaze_test",
+            provider="gmicloud-image",
+            model="seedream-5.0-lite",
+            manifest_key="genblaze/runs/origin/manifest.json",
+            manifest_sha256="a" * 64,
+        )
 
 
 def _rule_engine() -> RuleEngine:

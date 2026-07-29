@@ -12,14 +12,14 @@ def main() -> None:
     client = TestClient(app)
 
     first = client.get(f"/assets/{key}")
-    second = client.get(f"/assets/{key}")
-
-    if first.status_code != 200 or second.status_code != 200:
-        raise RuntimeError(
-            f"Origin check failed with statuses {first.status_code}, {second.status_code}"
-        )
+    if first.status_code != 200:
+        raise RuntimeError(f"First origin request failed with status {first.status_code}")
     if first.headers.get("x-origin-cache") != "MISS-GENERATED":
         raise RuntimeError("First origin response was not MISS-GENERATED")
+
+    second = client.get(f"/assets/{key}")
+    if second.status_code != 200:
+        raise RuntimeError(f"Second origin request failed with status {second.status_code}")
     if second.headers.get("x-origin-cache") != "HIT":
         raise RuntimeError("Second origin response was not HIT")
     if first.content != second.content:

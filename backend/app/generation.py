@@ -1,0 +1,240 @@
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+from io import BytesIO
+from typing import Protocol
+from uuid import uuid4
+
+from genblaze_core import KeyStrategy, Modality, ObjectStorageSink, Pipeline
+from genblaze_gmicloud import GMICloudImageProvider
+from genblaze_s3 import S3StorageBackend
+from PIL import Image, ImageDraw
+
+from app.config import Settings
+from app.rules import RuleMatch
+from app.storage import B2StorageClient
+
+
+@dataclass(frozen=True)
+class GeneratedMedia:
+    body: bytes
+    content_type: str
+    run_id: str
+    provider: str
+    model: str
+    manifest_key: str
+    manifest_sha256: str
+
+
+class MediaGenerator(Protocol):
+    def generate(self, rule_match: RuleMatch) -> GeneratedMedia: ...
+
+
+class MediaGenerationError(RuntimeError):
+    def __init__(
+        self,
+        message: str,
+        *,
+        run_id: str,
+        provider: str,
+        model: str,
+        error_type: str,
+    ) -> None:
+        super().__init__(message)
+        self.run_id = run_id
+        self.provider = provider
+        self.model = model
+        self.error_type = error_type
+
+
+class GenblazeImageGenerator:
+    provider_name = "gmicloud-image"
+
+    def __init__(self, settings: Settings, storage: B2StorageClient) -> None:
+        if not settings.genblaze_configured:
+            raise MediaGenerationError(
+                "GMI Cloud configuration is incomplete",
+                run_id=_failure_run_id(),
+                provider=self.provider_name,
+                model=settings.genblaze_image_model,
+                error_type="configuration_error",
+            )
+        self.settings = settings
+        self.storage = storage
+
+    def generate(self, rule_match: RuleMatch) -> GeneratedMedia:
+        model = self.settings.genblaze_image_model
+        backend = S3StorageBackend.for_backblaze(
+            self.settings.backblaze_b2_bucket,
+            region=self.settings.backblaze_b2_region,
+            key_id=self.settings.backblaze_b2_key_id,
+            app_key=self.settings.backblaze_b2_application_key,
+        )
+        sink = ObjectStorageSink(
+            backend,
+            prefix="genblaze",
+            key_strategy=KeyStrategy.HIERARCHICAL,
+        )
+
+        try:
+            result = (
+                Pipeline(
+                    "generative-s3-origin-image",
+                    tenant_id="origin",
+                    preflight=True,
+                )
+                .step(
+                    GMICloudImageProvider(api_key=self.settings.gmi_api_key),
+                    model=model,
+                    prompt=rule_match.prompt,
+                    modality=Modality.IMAGE,
+                    aspect_ratio=_aspect_ratio(rule_match),
+                    number_of_images=1,
+                    metadata={
+                        "asset_key": rule_match.key,
+                        "rule_id": rule_match.rule.id,
+                        "rule_sha256": rule_match.rule_sha256,
+                    },
+                )
+                .run(
+                    sink=sink,
+                    timeout=self.settings.genblaze_timeout_seconds,
+                    max_retries=1,
+                )
+            )
+        except Exception as exc:
+            raise MediaGenerationError(
+                "Genblaze image generation failed",
+                run_id=_failure_run_id(),
+                provider=self.provider_name,
+                model=model,
+                error_type=type(exc).__name__,
+            ) from exc
+
+        if result.failed_steps():
+            raise MediaGenerationError(
+                "Genblaze provider step failed",
+                run_id=result.run.run_id,
+                provider=self.provider_name,
+                model=model,
+                error_type="provider_failure",
+            )
+        if not result.run.steps or not result.run.steps[0].assets:
+            raise MediaGenerationError(
+                "Genblaze returned no image asset",
+                run_id=result.run.run_id,
+                provider=self.provider_name,
+                model=model,
+                error_type="missing_asset",
+            )
+        if not result.manifest.verify():
+            raise MediaGenerationError(
+                "Genblaze manifest verification failed",
+                run_id=result.run.run_id,
+                provider=self.provider_name,
+                model=model,
+                error_type="manifest_verification_failed",
+            )
+
+        asset = result.run.steps[0].assets[0]
+        asset_key = backend.key_from_url(asset.url)
+        if asset_key is None:
+            raise MediaGenerationError(
+                "Genblaze asset URL does not map to the configured B2 bucket",
+                run_id=result.run.run_id,
+                provider=self.provider_name,
+                model=model,
+                error_type="foreign_asset_url",
+            )
+        stored = self.storage.get_object(asset_key)
+        if stored is None:
+            raise MediaGenerationError(
+                "Genblaze asset is missing from B2 after pipeline completion",
+                run_id=result.run.run_id,
+                provider=self.provider_name,
+                model=model,
+                error_type="missing_stored_asset",
+            )
+        if asset.sha256 != stored.sha256:
+            raise MediaGenerationError(
+                "Genblaze asset hash does not match B2 bytes",
+                run_id=result.run.run_id,
+                provider=self.provider_name,
+                model=model,
+                error_type="asset_hash_mismatch",
+            )
+
+        return GeneratedMedia(
+            body=stored.body,
+            content_type=asset.media_type,
+            run_id=result.run.run_id,
+            provider=result.run.steps[0].provider,
+            model=result.run.steps[0].model,
+            manifest_key=sink.manifest_key_for(result.run),
+            manifest_sha256=result.manifest.canonical_hash,
+        )
+
+
+class DeterministicImageGenerator:
+    provider_name = "deterministic-fixture"
+    model_name = "pillow-fixture-v1"
+
+    def generate(self, rule_match: RuleMatch) -> GeneratedMedia:
+        if rule_match.rule.media_type != "image/png":
+            raise MediaGenerationError(
+                f"Fixture generator does not support {rule_match.rule.media_type!r}",
+                run_id=_failure_run_id(),
+                provider=self.provider_name,
+                model=self.model_name,
+                error_type="unsupported_media_type",
+            )
+
+        width = rule_match.rule.quality.min_width
+        height = rule_match.rule.quality.min_height
+        digest = hashlib.sha256(rule_match.key.encode()).digest()
+        background = tuple(28 + component % 72 for component in digest[:3])
+        accent = tuple(140 + component % 100 for component in digest[3:6])
+
+        image = Image.new("RGB", (width, height), background)
+        draw = ImageDraw.Draw(image)
+        margin = max(32, min(width, height) // 14)
+        draw.rounded_rectangle(
+            (margin, margin, width - margin, height - margin),
+            radius=max(12, margin // 3),
+            fill=accent,
+        )
+        inner = margin * 2
+        draw.rectangle(
+            (inner, inner, width - inner, height - inner),
+            fill=(245, 247, 250),
+        )
+        draw.multiline_text(
+            (inner + margin, height // 2),
+            f"Generated origin fixture\n{rule_match.key}",
+            fill=(20, 24, 31),
+            spacing=10,
+            anchor="lm",
+        )
+
+        output = BytesIO()
+        image.save(output, format="PNG", optimize=True)
+        return GeneratedMedia(
+            body=output.getvalue(),
+            content_type="image/png",
+            run_id=f"run_fixture_{uuid4().hex[:12]}",
+            provider=self.provider_name,
+            model=self.model_name,
+            manifest_key="",
+            manifest_sha256="",
+        )
+
+
+def _aspect_ratio(rule_match: RuleMatch) -> str:
+    width = rule_match.rule.quality.min_width
+    height = rule_match.rule.quality.min_height
+    return "1:1" if width == height else "16:9"
+
+
+def _failure_run_id() -> str:
+    return f"run_failed_{uuid4().hex[:12]}"

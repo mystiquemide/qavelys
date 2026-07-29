@@ -1,27 +1,26 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
-from io import BytesIO
 from pathlib import Path
 from typing import Protocol
-from uuid import uuid4
-
-from PIL import Image, ImageDraw
 
 from app.config import PROJECT_ROOT, get_settings
+from app.generation import (
+    GeneratedMedia,
+    GenblazeImageGenerator,
+    MediaGenerationError,
+    MediaGenerator,
+)
 from app.rules import RuleEngine, RuleMatch, normalize_asset_key
 from app.storage import B2StorageClient, ObjectInfo, StoredObject
 
 
 class NoMatchingRule(LookupError):
-    pass
-
-
-class FixtureGenerationError(RuntimeError):
     pass
 
 
@@ -48,12 +47,21 @@ class OriginResult:
     cache_status: str
     run_id: str
     asset_sha256: str
+    provider: str
+    model: str
+    manifest_key: str
 
 
 class OriginService:
-    def __init__(self, storage: StorageAdapter, rules: RuleEngine) -> None:
+    def __init__(
+        self,
+        storage: StorageAdapter,
+        rules: RuleEngine,
+        generator: MediaGenerator,
+    ) -> None:
         self.storage = storage
         self.rules = rules
+        self.generator = generator
         self._locks: dict[str, threading.Lock] = {}
         self._locks_guard = threading.Lock()
 
@@ -94,6 +102,9 @@ class OriginService:
             cache_status="HIT",
             run_id=stored.info.metadata.get("run-id", ""),
             asset_sha256=stored.sha256,
+            provider=stored.info.metadata.get("genblaze-provider", ""),
+            model=stored.info.metadata.get("genblaze-model", ""),
+            manifest_key=stored.info.metadata.get("genblaze-manifest-key", ""),
         )
 
     def _generate_fixture(
@@ -101,30 +112,79 @@ class OriginService:
         final_key: str,
         rule_match: RuleMatch,
     ) -> OriginResult:
-        body = _render_fixture(rule_match)
-        asset_sha256 = hashlib.sha256(body).hexdigest()
-        run_id = _new_run_id()
+        try:
+            generated = self.generator.generate(rule_match)
+        except MediaGenerationError as exc:
+            self._write_error_receipt(rule_match, exc)
+            raise
+
+        asset_sha256 = hashlib.sha256(generated.body).hexdigest()
         metadata = {
-            "run-id": run_id,
+            "run-id": generated.run_id,
             "asset-key": rule_match.key,
             "asset-sha256": asset_sha256,
             "rule-sha256": rule_match.rule_sha256,
             "origin-status": "final",
-            "generator": "deterministic-fixture",
+            "generator": generated.provider,
+            "genblaze-provider": generated.provider,
+            "genblaze-model": generated.model,
         }
+        if generated.manifest_key:
+            metadata["genblaze-manifest-key"] = generated.manifest_key
+        if generated.manifest_sha256:
+            metadata["genblaze-manifest-sha256"] = generated.manifest_sha256
         self.storage.put_object(
             final_key,
-            body,
-            content_type=rule_match.rule.media_type,
+            generated.body,
+            content_type=generated.content_type,
             metadata=metadata,
         )
         return OriginResult(
             key=rule_match.key,
-            body=body,
-            content_type=rule_match.rule.media_type,
+            body=generated.body,
+            content_type=generated.content_type,
             cache_status="MISS-GENERATED",
-            run_id=run_id,
+            run_id=generated.run_id,
             asset_sha256=asset_sha256,
+            provider=generated.provider,
+            model=generated.model,
+            manifest_key=generated.manifest_key,
+        )
+
+    def _write_error_receipt(
+        self,
+        rule_match: RuleMatch,
+        error: MediaGenerationError,
+    ) -> None:
+        receipt = {
+            "run_id": error.run_id,
+            "asset_key": rule_match.key,
+            "status": "failed",
+            "failed_at": datetime.now(UTC).isoformat(),
+            "rule": {
+                "id": rule_match.rule.id,
+                "sha256": rule_match.rule_sha256,
+            },
+            "genblaze": {
+                "provider": error.provider,
+                "model": error.model,
+                "error_type": error.error_type,
+            },
+        }
+        body = json.dumps(
+            receipt,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+        self.storage.put_object(
+            f"receipts/errors/{error.run_id}.json",
+            body,
+            content_type="application/json",
+            metadata={
+                "run-id": error.run_id,
+                "asset-key": rule_match.key,
+                "origin-status": "failed",
+            },
         )
 
     def _key_lock(self, key: str) -> threading.Lock:
@@ -142,48 +202,6 @@ def get_origin_service() -> OriginService:
         rules_path,
         allowed_prefixes=settings.origin_allowed_prefixes,
     )
-    return OriginService(B2StorageClient(settings=settings), rules)
-
-
-def _render_fixture(rule_match: RuleMatch) -> bytes:
-    if rule_match.rule.media_type != "image/png":
-        raise FixtureGenerationError(
-            f"Fixture generator does not support {rule_match.rule.media_type!r}"
-        )
-
-    width = rule_match.rule.quality.min_width
-    height = rule_match.rule.quality.min_height
-    digest = hashlib.sha256(rule_match.key.encode()).digest()
-    background = tuple(28 + component % 72 for component in digest[:3])
-    accent = tuple(140 + component % 100 for component in digest[3:6])
-
-    image = Image.new("RGB", (width, height), background)
-    draw = ImageDraw.Draw(image)
-    margin = max(32, min(width, height) // 14)
-    draw.rounded_rectangle(
-        (margin, margin, width - margin, height - margin),
-        radius=max(12, margin // 3),
-        fill=accent,
-    )
-    inner = margin * 2
-    draw.rectangle(
-        (inner, inner, width - inner, height - inner),
-        fill=(245, 247, 250),
-    )
-    label = f"Generated origin fixture\n{rule_match.key}"
-    draw.multiline_text(
-        (inner + margin, height // 2),
-        label,
-        fill=(20, 24, 31),
-        spacing=10,
-        anchor="lm",
-    )
-
-    output = BytesIO()
-    image.save(output, format="PNG", optimize=True)
-    return output.getvalue()
-
-
-def _new_run_id() -> str:
-    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    return f"run_{timestamp}_{uuid4().hex[:10]}"
+    storage = B2StorageClient(settings=settings)
+    generator = GenblazeImageGenerator(settings, storage)
+    return OriginService(storage, rules, generator)
