@@ -1,0 +1,58 @@
+# Generative S3 Origin Memory
+
+## Project Identity
+- Working name: Generative S3 Origin
+- Naming status: not finalized. Project-naming found multiple collisions and no approved zero-collision name yet.
+- Hackathon: Backblaze Generative Media Hackathon
+- Deadline: August 3, 2026 at 5:00 PM EDT
+- Core concept: a drop-in S3-compatible generative media origin. Missing objects are generated through Genblaze, quality-gated, stored in Backblaze B2 with manifests and receipts, then served as ordinary durable objects on later requests.
+
+## Current Decision
+- Approved direction for planning: Generative S3 Origin + Quality Gate + RunVault receipts.
+- Primary judge thesis: B2 is the mechanism, not just a dump bucket.
+- Fallback if S3 protocol handling burns too much time: public generative asset origin with B2-compatible storage underneath, then Quality Gate + RunVault receipts as the safe version.
+
+## Hackathon Signals
+- Judges reward real-world utility, production readiness, meaningful B2 orchestration, and meaningful Genblaze usage.
+- Avoid generic prompt-to-video, ad generator, dubbing, podcast clipper, and basic content repurposing apps because these are crowded and make B2 look like passive storage.
+- Strong demo path: a site has missing media assets, the origin generates them on first request, stores all outputs and manifests in B2, then subsequent requests are normal cache hits.
+
+## Architecture Decisions
+- Backend first, frontend last.
+- Checkpoint policy: after every milestone or checkpoint, update `memory.md`, commit, and push to the private GitHub repo.
+- GitHub repo policy: private repository, commits authored by MystiqueMide, no AI co-author metadata.
+- Thin full V1: one complete end-to-end journey from missing object request to stored verified media object.
+- Use B2 S3-compatible API for object existence checks, writes, metadata, hierarchy, and retrieval.
+- Use Genblaze for multi-step generation and provider fallback.
+- Store sidecar manifests and reject artifacts in B2.
+- Expose a minimal verification page or endpoint showing lineage, hashes, provider/model metadata, quality decision, and B2 object references.
+
+## API Key Status
+- GitHub access: authenticated as mystiquemide.
+- Backblaze B2 keys: not checked yet.
+- Genblaze/provider keys: not checked yet.
+- GMI/OpenAI/other provider keys: not checked yet.
+
+## Known Gotchas
+- S3 signature compatibility may be the highest-risk part of the build. If full signed proxy support slips, ship a public generative origin endpoint first.
+- Do not overbuild a dashboard. The evidence UI supports the origin, it is not the primary product.
+- Do not use mock or fake provider data after real SDKs and keys are available.
+- Do not push or deploy without explicit approval.
+
+## Session Log
+- 2026-07-29: Loaded hackathon-master.
+- 2026-07-29: GitHub auth gate passed as mystiquemide.
+- 2026-07-29: Scout researched Backblaze Generative Media Hackathon and recommended RunVault.
+- 2026-07-29: Idea-validation compared RunVault and external candidate lists. Best direction changed to Generative S3 Origin + Quality Gate + RunVault receipts.
+- 2026-07-29: Project-naming started. Many candidates rejected due live brand/company/product collisions.
+- 2026-07-29: Master Forge Phase 1 started with working project identity.
+- 2026-07-29: Hackathon gap review saved to `docs/GAP_REVIEW.md`.
+- 2026-07-29: Hackathon win plan saved to `docs/WIN_PLAN.md`.
+- 2026-07-29: Master Forge Phase 2 created `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/TASKS.md`, and `.env.example`.
+- 2026-07-29: User confirmed operating rules: private GitHub repo, commit/push at every milestone, update `memory.md` at every checkpoint, backend first and frontend last.
+
+## Next Steps
+- Finish naming or use working name under deadline pressure.
+- Get user approval on Phase 2 docs.
+- Run API key check before clone/build.
+- Build backend first after approval: health, config, B2 adapter, rule engine, origin endpoint.
