@@ -3,6 +3,7 @@ import { useHealth } from './hooks/useHealth'
 import { Router } from './lib/router'
 import { usePathname } from './lib/router-state'
 import { Landing } from './pages/Landing'
+import { LiveDemo } from './pages/LiveDemo'
 import { NotFound } from './pages/NotFound'
 import { Receipt } from './pages/Receipt'
 import { Studio } from './pages/Studio'
@@ -31,7 +32,9 @@ function AppRoutes() {
         ? 'Generate once. Serve from B2.'
         : path === '/studio'
           ? 'Origin Studio'
-          : path === '/docs' || path.startsWith('/docs/')
+          : path === '/demo'
+            ? 'Live demo'
+            : path === '/docs' || path.startsWith('/docs/')
             ? 'Documentation'
             : runMatch
               ? 'Run Receipt'
@@ -56,6 +59,9 @@ function AppRoutes() {
   }
   if (path === '/studio') {
     return <Studio health={healthState} onRetryHealth={refresh} />
+  }
+  if (path === '/demo') {
+    return <LiveDemo health={healthState} onRetryHealth={refresh} />
   }
   if (runMatch) {
     return (

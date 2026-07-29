@@ -91,6 +91,9 @@ export function AppShell({
                   <NavLink to="/studio" className={navClass}>
                     Studio
                   </NavLink>
+                  <NavLink to="/demo" className={navClass}>
+                    Demo
+                  </NavLink>
                   <NavLink
                     to="/docs"
                     className={navClass}
