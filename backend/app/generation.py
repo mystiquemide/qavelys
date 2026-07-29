@@ -108,7 +108,7 @@ class GenblazeImageGenerator:
         try:
             with TemporaryDirectory(prefix="genblaze-nvidia-") as output_dir:
                 pipeline = Pipeline(
-                    "generative-s3-origin-image",
+                    "qavelys-image",
                     tenant_id="origin",
                     preflight=False,
                 )

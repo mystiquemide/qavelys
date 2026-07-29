@@ -22,7 +22,7 @@ from app.storage import B2StorageError
 
 
 app = FastAPI(
-    title="Generative S3 Origin",
+    title="Qavelys",
     summary="A generative media origin backed by Backblaze B2 and Genblaze.",
     version="0.1.0",
 )
@@ -171,7 +171,7 @@ def health() -> dict[str, object]:
     settings = get_settings()
     return {
         "status": "ok",
-        "service": "generative-s3-origin",
+        "service": "qavelys",
         "b2": {
             "configured": settings.b2_configured,
             "endpoint": settings.backblaze_b2_endpoint,

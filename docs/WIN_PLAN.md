@@ -1,4 +1,4 @@
-# Generative S3 Origin — Win Plan
+# Qavelys — Win Plan
 
 ## 1. Executive Verdict
 
@@ -47,7 +47,7 @@ The idea is stronger than most likely submissions. The material is still too ear
 
 Use this as the top README and submission framing:
 
-> Generative S3 Origin turns missing media keys into durable Backblaze B2 assets. On the first request, the origin checks B2, reads a generation rule, runs Genblaze, quality-gates the candidates, stores the final asset plus rejected candidates and receipts in B2, then serves the result. On the second request, it is just a normal B2-backed asset hit.
+> Qavelys turns missing media keys into durable Backblaze B2 assets. On the first request, the origin checks B2, reads a generation rule, runs Genblaze, quality-gates the candidates, stores the final asset plus rejected candidates and receipts in B2, then serves the result. On the second request, it is just a normal B2-backed asset hit.
 
 What the project intentionally does not include:
 

@@ -66,4 +66,4 @@ jobs:
           --ignore-vuln PYSEC-2026-3496
 
       - name: Build backend container
-        run: docker build --tag generative-s3-origin:ci .
+        run: docker build --tag qavelys:ci .

@@ -1,1 +1,1 @@
-"""Generative S3 Origin backend."""
+"""Qavelys backend."""

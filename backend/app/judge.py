@@ -38,7 +38,7 @@ def render_judge_page(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Run {escape(run_id)} | Generative S3 Origin</title>
+  <title>Run {escape(run_id)} | Qavelys</title>
   <style>
     :root {{
       color-scheme: light;
@@ -173,7 +173,7 @@ def render_judge_page(
 <body>
   <header>
     <div class="bar">
-      <div class="brand"><span class="brand-mark"></span><span>Generative S3 Origin</span></div>
+      <div class="brand"><span class="brand-mark"></span><span>Qavelys</span></div>
       <div class="run-state">{"VERIFIED" if verified else "VERIFICATION FAILED"}</div>
     </div>
   </header>

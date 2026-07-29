@@ -1,8 +1,8 @@
-# PRD: Generative S3 Origin
+# PRD: Qavelys
 
 ## 1. Overview
 
-Generative S3 Origin is a production-minded generative media origin for the Backblaze Generative Media Hackathon. It lets an existing app request a media object from a storage-like origin. If the object already exists in Backblaze B2, it is served immediately. If the object is missing, the origin reads generation intent from a rule file or key pattern, runs a Genblaze media pipeline, quality-checks the output, writes the approved asset and full provenance artifacts to B2, then serves the new object.
+Qavelys is a production-minded generative media origin for the Backblaze Generative Media Hackathon. It lets an existing app request a media object from a storage-like origin. If the object already exists in Backblaze B2, it is served immediately. If the object is missing, the origin reads generation intent from a rule file or key pattern, runs a Genblaze media pipeline, quality-checks the output, writes the approved asset and full provenance artifacts to B2, then serves the new object.
 
 The product makes B2 part of the runtime mechanism: object existence, durable storage, metadata, manifest sidecars, rejected candidates, content-addressable keys, lifecycle prefixes, and later cache hits. Genblaze is the orchestration layer for generation, provider fallback, retries, and manifests.
 

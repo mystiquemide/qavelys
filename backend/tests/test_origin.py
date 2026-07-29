@@ -65,7 +65,7 @@ def test_first_request_generates_and_second_request_hits_storage(caplog) -> None
     service = OriginService(storage, _rule_engine(), DeterministicImageGenerator())
     app.dependency_overrides[get_origin_service] = lambda: service
     client = TestClient(app)
-    caplog.set_level(logging.INFO, logger="generative_s3_origin")
+    caplog.set_level(logging.INFO, logger="qavelys")
 
     try:
         first = client.get("/assets/demo/task5.png")

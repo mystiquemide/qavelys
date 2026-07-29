@@ -1,8 +1,8 @@
-# Architecture: Generative S3 Origin
+# Architecture: Qavelys
 
 ## 1. Locked V1 Scope
 
-Generative S3 Origin V1 is a public origin endpoint backed by Backblaze B2, not a full signed S3 proxy.
+Qavelys V1 is a public origin endpoint backed by Backblaze B2, not a full signed S3 proxy.
 
 Core flow:
 

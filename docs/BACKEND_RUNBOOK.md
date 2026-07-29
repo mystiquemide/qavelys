@@ -28,8 +28,8 @@ curl -fsS http://localhost:8000/health
 Build and run the backend container:
 
 ```bash
-docker build -t generative-s3-origin .
-docker run --rm --env-file .env.local -p 127.0.0.1:8000:8000 generative-s3-origin
+docker build -t qavelys .
+docker run --rm --env-file .env.local -p 127.0.0.1:8000:8000 qavelys
 ```
 
 The image runs as an unprivileged user and does not contain `.env.local`,

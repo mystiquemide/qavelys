@@ -1,14 +1,16 @@
-# Generative S3 Origin Memory
+# Qavelys Memory
 
 ## Project Identity
-- Working name: Generative S3 Origin
-- Naming status: not finalized. Project-naming found multiple collisions and no approved zero-collision name yet.
+- Final name: Qavelys
+- Pronunciation: KAV-eh-liss
+- Tagline: Generate once. Serve from B2.
+- Naming status: locked on 2026-07-29 after exact-name, GitHub, npm, PyPI, DNS, social-index, phonetic, and indexed trademark checks found no prior product or brand usage.
 - Hackathon: Backblaze Generative Media Hackathon
 - Deadline: August 3, 2026 at 5:00 PM EDT
 - Core concept: a drop-in S3-compatible generative media origin. Missing objects are generated through Genblaze, quality-gated, stored in Backblaze B2 with manifests and receipts, then served as ordinary durable objects on later requests.
 
 ## Current Decision
-- Approved direction for planning: Generative S3 Origin + Quality Gate + RunVault receipts.
+- Approved direction: Qavelys, a generative media origin with deterministic validation and verifiable run receipts.
 - Primary judge thesis: B2 is the mechanism, not just a dump bucket.
 - Fallback if S3 protocol handling burns too much time: public generative asset origin with B2-compatible storage underneath, then Quality Gate + RunVault receipts as the safe version.
 
@@ -138,9 +140,9 @@ memory.md
 - 2026-07-29: Backend dependency and security checkpoint completed. Patched framework and tooling versions are pinned, tests run from the repository root, malformed provider images no longer abort valid candidates, and live B2 integrity was reverified without spending generation credits.
 - 2026-07-29: Backend operations checkpoint completed. Added backend setup/API/security runbooks, a tested public-API integrity checker, secret-safe runtime events, a non-root container, Backend CI, and a reject-only lifecycle proposal. No lifecycle rule was applied and no service was deployed.
 - 2026-07-29: Curl end-to-end backend checkpoint completed. A live prompt-limit failure was captured and verified, fixed at the provider boundary, and followed by a complete live miss-to-generation-to-B2-hit flow with all integrity checks passing.
+- 2026-07-29: Final project name locked as Qavelys. The final validation found no exact web, GitHub, npm, PyPI, DNS, indexed social, phonetic, or indexed trademark collision. Historical B2 bucket and run identifiers remain unchanged because they are infrastructure evidence, not current branding.
 
 ## Next Steps
-- Finish naming or use working name under deadline pressure.
 - Keep Task 10 demo UI paused until the user explicitly resumes frontend work.
 - Backend scope is complete for the current V1. Keep frontend work paused until the user explicitly starts the final frontend phase.
 - Review and apply the proposed `rejects/` lifecycle rule only with explicit approval.

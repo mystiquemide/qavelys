@@ -1,8 +1,8 @@
-# Design: Generative S3 Origin
+# Design: Qavelys
 
 ## 1. Product Identity
 
-Working name: Generative S3 Origin.
+Final name: Qavelys.
 
 Design goal: make infrastructure visible without turning the product into a generic dashboard.
 

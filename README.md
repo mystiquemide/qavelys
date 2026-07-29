@@ -1,4 +1,6 @@
-# Generative S3 Origin
+# Qavelys
+
+Generate once. Serve from B2.
 
 A B2-backed generative media origin for the Backblaze Generative Media
 Hackathon. A request first checks Backblaze B2. Missing assets are refined with
@@ -38,8 +40,8 @@ The required values are documented in `.env.example`. Never commit
 The backend also has a production-shaped container:
 
 ```bash
-docker build -t generative-s3-origin .
-docker run --rm --env-file .env.local -p 127.0.0.1:8000:8000 generative-s3-origin
+docker build -t qavelys .
+docker run --rm --env-file .env.local -p 127.0.0.1:8000:8000 qavelys
 ```
 
 ```bash

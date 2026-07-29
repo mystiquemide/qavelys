@@ -26,7 +26,7 @@ from app.generation import (
 from app.rules import RuleEngine, RuleMatch, normalize_asset_key
 from app.storage import B2StorageClient, ObjectInfo, StoredObject
 
-logger = logging.getLogger("generative_s3_origin")
+logger = logging.getLogger("qavelys")
 
 
 class NoMatchingRule(LookupError):

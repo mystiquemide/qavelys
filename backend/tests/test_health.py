@@ -11,7 +11,7 @@ def test_health_is_secret_safe_and_reports_dependencies() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "ok"
-    assert payload["service"] == "generative-s3-origin"
+    assert payload["service"] == "qavelys"
     assert "application_key" not in str(payload).lower().replace("application_key_present", "")
     assert "api_key" not in str(payload).lower().replace("api_key_present", "")
     assert "b2" in payload

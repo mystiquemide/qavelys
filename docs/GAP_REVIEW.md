@@ -46,7 +46,7 @@ Judge experience risk: 7/10 today. The concept is smart, but abstract. The demo 
 
 5. No final name.
    - Why it hurts: working-name projects feel less polished.
-   - Fix: use a practical name now if clean naming drags. "OriginForge" is likely collision-prone, so keep "Generative S3 Origin" in docs until another naming round.
+   - Resolution: Qavelys was selected after exact-name, package, repository, domain, social-index, and trademark-index checks found no prior usage.
    - Impact: prevents naming from eating build time.
 
 ## Decisions That Must Be Locked Before More Code
@@ -68,7 +68,7 @@ Judge experience risk: 7/10 today. The concept is smart, but abstract. The demo 
 Show a landing/product/docs page with missing hero images. Emotion: "I know this problem."
 
 0:15-0:35, one-line config
-Show the asset URL now points to Generative S3 Origin. Emotion: "That is actually plug-and-play."
+Show the asset URL now points to Qavelys. Emotion: "That is actually plug-and-play."
 
 0:35-1:20, first request
 Reload. Origin checks B2, sees miss, runs Genblaze, produces candidates. Emotion: "This is real infrastructure."
