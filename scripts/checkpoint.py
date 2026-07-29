@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
+import shutil
+# Git runs through a resolved executable and never through a shell.
+import subprocess  # nosec B404
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,13 +16,16 @@ NEXT_STEPS_HEADING = "## Next Steps"
 
 
 def run_git(repo: Path, *args: str, capture: bool = False) -> str:
+    git = shutil.which("git")
+    if not git:
+        raise RuntimeError("git is not installed or not available on PATH")
     result = subprocess.run(
-        ["git", *args],
+        [git, *args],
         cwd=repo,
         check=True,
         text=True,
         capture_output=capture,
-    )
+    )  # nosec B603
     return result.stdout.strip() if capture else ""
 
 

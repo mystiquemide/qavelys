@@ -86,7 +86,7 @@ PYTHONPATH=backend .venv/bin/python backend/scripts/check_b2_storage.py
 | `GET /api/runs/{run_id}` | Canonical receipt body |
 | `GET /api/verify/{run_id}` | Recomputed receipt and artifact checks |
 | `GET /judge/{run_id}` | Existing server-rendered evidence page |
-| `GET /docs` | FastAPI OpenAPI explorer |
+| `GET /api/docs` | FastAPI OpenAPI explorer |
 | `GET /openapi.json` | Machine-readable API schema |
 
 First-time generation returns `X-Origin-Cache: MISS-GENERATED`. Every later

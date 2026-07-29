@@ -15,6 +15,8 @@ hash-verifiable receipts. Repeated requests are ordinary B2 hits.
 | `/studio` | Origin studio: generate, cache check, evidence, history |
 | `/runs/{run_id}` | Live receipt + integrity checks |
 | `/judge/{run_id}` | Server-rendered full run report (API path name unchanged) |
+| `/docs` | Searchable in-app developer documentation |
+| `/api/docs` | FastAPI OpenAPI explorer |
 
 ## Quick start
 
@@ -144,6 +146,8 @@ python scripts/checkpoint.py \
 | `docs/SECURITY.md` | Limits and risks |
 | `docs/HALLMARK_AUDIT.md` | Design audit |
 | `docs/WEBSITE_UX_AUDIT.md` | UX / submission audit |
+| `/docs` | In-app Diátaxis portal |
+| `docs/DOCS_INFORMATION_ARCHITECTURE.md` | Portal taxonomy and evidence map |
 
 ## Honest limits
 

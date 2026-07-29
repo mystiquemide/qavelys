@@ -99,3 +99,122 @@
     }
   }
 }
+
+@layer components {
+  .docs-prose {
+    color: var(--color-fg);
+    font-size: 1rem;
+    line-height: 1.7;
+  }
+
+  .docs-prose > * {
+    margin-top: 1.25rem;
+  }
+
+  .docs-prose h2 {
+    margin-top: 2.75rem;
+    border-top: 1px solid var(--color-border);
+    padding-top: 1.75rem;
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .docs-prose h3 {
+    margin-top: 2rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .docs-prose a {
+    color: var(--color-brand);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .docs-prose ul,
+  .docs-prose ol {
+    padding-left: 1.5rem;
+  }
+
+  .docs-prose ul {
+    list-style: disc;
+  }
+
+  .docs-prose ol {
+    list-style: decimal;
+  }
+
+  .docs-prose li {
+    margin-top: 0.4rem;
+  }
+
+  .docs-prose blockquote {
+    border-left: 3px solid var(--color-brand);
+    background: var(--color-bg-muted);
+    padding: 0.9rem 1rem;
+    color: var(--color-fg-muted);
+  }
+
+  .docs-prose :not(pre) > code {
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-muted);
+    padding: 0.1rem 0.3rem;
+    font-size: 0.88em;
+  }
+
+  .docs-prose pre,
+  .docs-code {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid rgb(255 255 255 / 0.12);
+    background: var(--color-fg);
+    padding: 1rem;
+    color: #f7f4ef;
+    font-size: 0.82rem;
+    line-height: 1.65;
+  }
+
+  .docs-prose table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+
+  .docs-prose th,
+  .docs-prose td {
+    border-bottom: 1px solid var(--color-border);
+    padding: 0.7rem 0.8rem;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .docs-prose th {
+    background: var(--color-bg-muted);
+    font-weight: 600;
+  }
+
+  .docs-diagram {
+    overflow-x: auto;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-muted);
+    padding: 1rem;
+  }
+
+  .docs-diagram svg {
+    min-width: 560px;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .docs-diagram-loading {
+    min-height: 12rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-muted);
+    padding: 1rem;
+    color: var(--color-fg-muted);
+  }
+}

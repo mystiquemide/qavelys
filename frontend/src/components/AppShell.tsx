@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { HealthState } from '../api/types'
 import { Link, NavLink } from '../lib/router'
+import { usePathname } from '../lib/router-state'
 import { BrandMark } from './BrandMark'
 import { HealthPill } from './HealthPill'
 
@@ -31,6 +32,7 @@ export function AppShell({
   variant = 'product',
 }: Props) {
   const isLanding = variant === 'landing'
+  const pathname = usePathname().split('?')[0]
 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-fg">
@@ -76,6 +78,12 @@ export function AppShell({
                   <NavLink to="/studio" className={navClass}>
                     Studio
                   </NavLink>
+                  <NavLink
+                    to="/docs"
+                    className={navClass}
+                  >
+                    Docs
+                  </NavLink>
                 </>
               )}
             </nav>
@@ -84,7 +92,7 @@ export function AppShell({
           <div className="flex shrink-0 items-center gap-3">
             {!isLanding && (
               <span className="hidden font-mono text-[11px] text-fg-muted md:inline">
-                /studio
+                {pathname.startsWith('/runs/') ? '/runs' : pathname}
               </span>
             )}
             <HealthPill health={health} onRetry={onRetryHealth} />

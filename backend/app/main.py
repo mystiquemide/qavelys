@@ -29,6 +29,7 @@ app = FastAPI(
     title="Qavelys",
     summary="A generative media origin backed by Backblaze B2 and Genblaze.",
     version="0.1.0",
+    docs_url="/api/docs",
 )
 
 FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"

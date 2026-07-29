@@ -36,6 +36,7 @@ Start the backend first:
 | `/` | Landing |
 | `/studio` | Origin studio |
 | `/runs/:runId` | Receipt |
+| `/docs` | Searchable developer documentation |
 
 The production Docker image builds `frontend/dist` and serves the SPA from the
 FastAPI origin, including deep-link fallback and runtime absolute OG URLs.

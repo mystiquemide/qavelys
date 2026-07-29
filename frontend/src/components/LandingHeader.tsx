@@ -220,6 +220,7 @@ export function LandingHeader({ health, onRetryHealth }: Props) {
                         label: 'Verified run',
                         path: `/runs/${VERIFIED_PROOF.runId}`,
                       },
+                      { label: 'Documentation', path: '/docs' },
                     ] as const
                   ).map((item) => (
                     <button

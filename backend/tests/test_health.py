@@ -40,6 +40,8 @@ def test_production_spa_serves_deep_links_and_injects_public_origin(
 
     studio = client.get("/studio")
     run = client.get("/runs/example-run")
+    docs = client.get("/docs/architecture")
+    api_docs = client.get("/api/docs")
     asset = client.get("/static/app.js")
     unknown_api = client.get("/api/not-a-route")
 
@@ -47,6 +49,10 @@ def test_production_spa_serves_deep_links_and_injects_public_origin(
     assert "https://qavelys.example/" in studio.text
     assert "__QAVELYS_ORIGIN__" not in studio.text
     assert run.status_code == 200
+    assert docs.status_code == 200
+    assert "https://qavelys.example/" in docs.text
+    assert api_docs.status_code == 200
+    assert "swagger-ui" in api_docs.text
     assert asset.status_code == 200
     assert "qavelys" in asset.text
     assert unknown_api.status_code == 404

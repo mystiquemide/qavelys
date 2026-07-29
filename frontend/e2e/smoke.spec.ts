@@ -173,4 +173,50 @@ test.describe('Qavelys smoke', () => {
     await expect(page.getByTestId('chip-miss-generated')).toBeVisible()
     expect(state.generationRequests).toBe(1)
   })
+
+  test('documentation supports search, deep links, and diagrams', async ({
+    page,
+  }) => {
+    await installMockBackend(page)
+    await page.goto('/docs')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Qavelys documentation' }),
+    ).toBeVisible()
+    await expect(page.locator('.docs-diagram svg')).toBeVisible({
+      timeout: 30_000,
+    })
+
+    const mobile = (page.viewportSize()?.width ?? 1280) < 1024
+    if (mobile) {
+      await page
+        .getByRole('button', { name: 'Browse documentation' })
+        .click()
+    }
+    const search = page.getByRole('searchbox', {
+      name: 'Search documentation',
+    })
+    await search.fill('status codes')
+    await expect(
+      page.getByRole('link', { name: 'Errors and rate limits' }),
+    ).toBeVisible()
+    await search.fill('')
+
+    await page
+      .getByRole('link', { name: 'HTTP API', exact: true })
+      .click()
+    await expect(page).toHaveURL(/\/docs\/api$/)
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'HTTP API' }),
+    ).toBeVisible()
+
+    await page.goto('/docs/architecture')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Architecture' }),
+    ).toBeVisible()
+    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }))
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1)
+  })
 })
