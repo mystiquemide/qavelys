@@ -1,0 +1,52 @@
+{
+  "rules": [
+    {
+      "id": "product-hero",
+      "match": "product/*.png",
+      "media_type": "image/png",
+      "prompt_template": "Create a clean product hero image for {key}. Use crisp studio lighting, clear subject separation, and a practical ecommerce composition.",
+      "providers": [
+        "gmi"
+      ],
+      "candidate_count": 2,
+      "quality": {
+        "min_width": 1024,
+        "min_height": 576,
+        "max_bytes": 5000000,
+        "required_format": "png"
+      }
+    },
+    {
+      "id": "demo-lifestyle",
+      "match": "demo/*.png",
+      "media_type": "image/png",
+      "prompt_template": "Create a realistic lifestyle image for {key}. Keep the main subject immediately readable and leave useful negative space for a web layout.",
+      "providers": [
+        "gmi"
+      ],
+      "candidate_count": 2,
+      "quality": {
+        "min_width": 1024,
+        "min_height": 576,
+        "max_bytes": 5000000,
+        "required_format": "png"
+      }
+    },
+    {
+      "id": "social-square",
+      "match": "social/*.png",
+      "media_type": "image/png",
+      "prompt_template": "Create a polished square social image for {key}. Use a strong focal point, clean visual hierarchy, and no generated text.",
+      "providers": [
+        "gmi"
+      ],
+      "candidate_count": 2,
+      "quality": {
+        "min_width": 1024,
+        "min_height": 1024,
+        "max_bytes": 5000000,
+        "required_format": "png"
+      }
+    }
+  ]
+}

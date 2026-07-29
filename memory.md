@@ -68,6 +68,7 @@ memory.md
 - 2026-07-29: Task 3 B2 adapter contract tests passed. The adapter supports `PUT`, `HEAD`, `GET`, SHA-256 verification, object metadata, and paginated prefix listing.
 - 2026-07-29: Task 3 live B2 check is blocked by configuration. The configured `s3.us-west-005.backblazeb2.com` endpoint does not resolve, and Backblaze rejects the configured key ID through both native and S3-compatible authentication. No live fixture was written.
 - 2026-07-29: Task 3 live B2 check passed after correcting the endpoint to `s3.us-east-005.backblazeb2.com` and replacing a mistakenly used bucket ID with the application key ID. The check wrote `_checks/task3/df7a90519866456d88d97d4033050705.txt`, read 52 bytes, verified SHA-256 `25eeb035ecfdac27ff7bb4626fc1bcb8281bf18bdcbd6715644ab2775dcdd07f`, verified metadata, and verified prefix listing.
+- 2026-07-29: Task 4 rule engine test suite passed as part of the full backend suite. Result: `16 passed in 0.58s`, covering rule match, no match, prompt rendering, unsafe paths, allowlisted prefixes, single-segment glob behavior, rules file loading, schema validation, and stable rule hashing.
 
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
@@ -88,7 +89,8 @@ memory.md
 - 2026-07-29: Task 2 backend foundation completed. Added FastAPI app, config loader, secret-safe `/health`, requirements, and health test. Verified with pytest and curl.
 - 2026-07-29: Task 3 implementation checkpoint completed. Added the B2 S3-compatible storage adapter, metadata and hash support, adapter contract tests, and a live verification script. Live verification remains blocked until the B2 endpoint and application key are corrected.
 - 2026-07-29: Task 3 completed. Live B2 `PUT`, `HEAD`, `GET`, metadata, hash, and prefix listing all passed against `generative-s3-origin-demo`.
+- 2026-07-29: Task 4 completed. Added strict `rules.json` parsing, anchored glob matching, `{key}` prompt rendering, canonical SHA-256 rule hashes, allowlisted-prefix enforcement, and rejection of unsafe asset keys.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
-- Task 4 next: build the rule engine with safe key normalization, glob matching, prompt rendering, and stable rule hashing.
+- Task 5 next: build `/assets/{key}` with a real B2 hit path, deterministic generated fixture on miss, and `X-Origin-Cache` proof headers.

@@ -99,7 +99,7 @@ Required metadata on final objects:
       "match": "product/*.png",
       "media_type": "image/png",
       "prompt_template": "Create a clean product hero image for {key}. Style: crisp studio lighting, practical ecommerce composition.",
-      "providers": ["gmi", "openai"],
+      "providers": ["gmi"],
       "candidate_count": 2,
       "quality": {
         "min_width": 1024,
@@ -112,7 +112,14 @@ Required metadata on final objects:
 }
 ```
 
-V1 uses glob matching. Regex matching is not needed before submission.
+V1 uses anchored glob matching with `*`, `**`, and `?`. A single `*` never
+crosses a path separator. Regex matching and character-class globs are not
+needed before submission.
+
+Asset keys are accepted only when every path segment is explicit and the key
+starts with an allowlisted prefix. Absolute paths, empty segments, `.`, `..`,
+backslashes, null bytes, and control characters are rejected rather than
+rewritten.
 
 ## 6. Receipt Schema
 
@@ -132,7 +139,7 @@ V1 uses glob matching. Regex matching is not needed before submission.
   },
   "genblaze": {
     "pipeline_id": "...",
-    "providers": ["gmi", "openai"],
+    "providers": ["gmi"],
     "models": ["..."],
     "manifest_b2_key": "manifests/run_20260729_abc123/manifest.json"
   },
