@@ -270,6 +270,47 @@ def test_required_generation_auth_fails_closed_without_token(monkeypatch) -> Non
     assert "not configured" in response.json()["detail"]
 
 
+def test_trusted_proxy_client_ip_drives_per_client_quota(monkeypatch) -> None:
+    monkeypatch.setenv("ORIGIN_REQUIRE_GENERATION_AUTH", "true")
+    monkeypatch.setenv("ORIGIN_GENERATION_TOKEN", "test-generation-access")
+    monkeypatch.setenv(
+        "ORIGIN_TRUSTED_CLIENT_IP_HEADER",
+        "X-Qavelys-Client-IP",
+    )
+    service = OriginService(
+        MemoryStorage(),
+        _rule_engine(),
+        DeterministicImageGenerator(),
+        max_generations_per_minute=10,
+        max_generations_per_client_per_hour=1,
+        max_generations_per_day=10,
+    )
+    app.dependency_overrides[get_origin_service] = lambda: service
+    client = TestClient(app)
+    auth = {"Authorization": "Bearer test-generation-access"}
+
+    try:
+        first = client.get(
+            "/assets/demo/proxy-first.png",
+            headers={**auth, "X-Qavelys-Client-IP": "203.0.113.10"},
+        )
+        limited = client.get(
+            "/assets/demo/proxy-second.png",
+            headers={**auth, "X-Qavelys-Client-IP": "203.0.113.10"},
+        )
+        other_client = client.get(
+            "/assets/demo/proxy-third.png",
+            headers={**auth, "X-Qavelys-Client-IP": "203.0.113.11"},
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert first.status_code == 200
+    assert limited.status_code == 429
+    assert limited.headers["x-origin-rate-limit-scope"] == "client_hour"
+    assert other_client.status_code == 200
+
+
 def test_bad_key_returns_400() -> None:
     service = OriginService(
         MemoryStorage(),

@@ -29,6 +29,7 @@ class Settings:
     origin_max_generations_per_client_per_hour: int
     origin_max_generations_per_day: int
     origin_require_generation_auth: bool
+    origin_trusted_client_ip_header: str
     origin_generation_token: str = field(repr=False)
     genblaze_provider_mode: str
     genblaze_default_image_provider: str
@@ -124,6 +125,10 @@ def get_settings() -> Settings:
             "false",
         ).lower()
         == "true",
+        origin_trusted_client_ip_header=os.getenv(
+            "ORIGIN_TRUSTED_CLIENT_IP_HEADER",
+            "",
+        ).strip(),
         origin_generation_token=os.getenv("ORIGIN_GENERATION_TOKEN", "").strip(),
         genblaze_provider_mode=os.getenv("GENBLAZE_PROVIDER_MODE", "live").strip(),
         genblaze_default_image_provider=os.getenv(

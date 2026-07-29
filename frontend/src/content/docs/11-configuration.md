@@ -30,6 +30,7 @@ Use a bucket-scoped key when possible. The application needs read, write, list, 
 | `ORIGIN_ALLOWED_PREFIXES` | No | `product/,demo/,social/` | Comma-separated request prefixes |
 | `ORIGIN_RULES_PATH` | No | `./rules.json` | Generation rule file |
 | `ORIGIN_REQUIRE_GENERATION_AUTH` | Public deployments | `false` | Require a bearer code |
+| `ORIGIN_TRUSTED_CLIENT_IP_HEADER` | Trusted proxy only | Empty | Proxy-overwritten client IP header |
 | `ORIGIN_GENERATION_TOKEN` | When auth required | Empty | Shared generation access code |
 | `ORIGIN_MAX_GENERATIONS_PER_MINUTE` | No | `10` | Global one-minute miss cap |
 | `ORIGIN_MAX_GENERATIONS_PER_CLIENT_PER_HOUR` | No | `3` | Per-client one-hour miss cap |

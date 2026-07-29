@@ -110,6 +110,7 @@ def _settings() -> Settings:
         origin_max_generations_per_client_per_hour=3,
         origin_max_generations_per_day=25,
         origin_require_generation_auth=True,
+        origin_trusted_client_ip_header="",
         origin_generation_token="test-generation-token",
         genblaze_provider_mode="live",
         genblaze_default_image_provider="nvidia",

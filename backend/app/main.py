@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import secrets
 from collections.abc import Awaitable, Callable
+from ipaddress import ip_address
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
@@ -54,7 +55,10 @@ def _authorize_generation(request: Request) -> str:
     settings = get_settings()
     expected = settings.origin_generation_token
     if not settings.generation_auth_required:
-        return request.client.host if request.client else "unknown"
+        return _generation_client_id(
+            request,
+            settings.origin_trusted_client_ip_header,
+        )
     if not expected:
         raise HTTPException(
             status_code=503,
@@ -74,6 +78,19 @@ def _authorize_generation(request: Request) -> str:
             status_code=403,
             detail="Generation access code was not accepted",
         )
+    return _generation_client_id(
+        request,
+        settings.origin_trusted_client_ip_header,
+    )
+
+
+def _generation_client_id(request: Request, trusted_header: str) -> str:
+    if trusted_header:
+        supplied = request.headers.get(trusted_header, "").strip()
+        try:
+            return str(ip_address(supplied))
+        except ValueError:
+            pass
     return request.client.host if request.client else "unknown"
 
 
@@ -266,6 +283,9 @@ def health() -> dict[str, object]:
             "max_generations_per_day": settings.origin_max_generations_per_day,
             "generation_auth_required": settings.generation_auth_required,
             "generation_auth_configured": settings.generation_auth_configured,
+            "trusted_client_ip_header_configured": bool(
+                settings.origin_trusted_client_ip_header
+            ),
         },
         "quality_gate": {
             "model_check_enabled": settings.quality_gate_enable_model_check,

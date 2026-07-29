@@ -111,6 +111,11 @@ Rate-limit responses include `Retry-After` and
 Keep one application worker for the demo and add a trusted edge rate limiter
 before broader public use.
 
+When a trusted proxy supplies client identity, set
+`ORIGIN_TRUSTED_CLIENT_IP_HEADER` to the header that the proxy removes and
+overwrites. The Cloudflare Worker uses `X-Qavelys-Client-IP`. Never enable this
+setting behind a proxy that passes caller-provided values unchanged.
+
 ## B2 Data Layout
 
 | Prefix | Retention role |

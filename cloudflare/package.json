@@ -1,0 +1,21 @@
+{
+  "name": "qavelys-cloudflare",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && wrangler deploy --dry-run --config ../wrangler.jsonc",
+    "deploy": "npm --prefix ../frontend run build && wrangler deploy --config ../wrangler.jsonc",
+    "status": "wrangler containers list --config ../wrangler.jsonc",
+    "tail": "wrangler tail qavelys"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "^0.3.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260729.1",
+    "typescript": "~6.0.2",
+    "wrangler": "^4.115.0"
+  }
+}

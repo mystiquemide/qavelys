@@ -148,6 +148,7 @@ python scripts/checkpoint.py \
 | `docs/WEBSITE_UX_AUDIT.md` | UX / submission audit |
 | `/docs` | In-app Diátaxis portal |
 | `docs/DOCS_INFORMATION_ARCHITECTURE.md` | Portal taxonomy and evidence map |
+| `docs/CLOUDFLARE_DEPLOYMENT.md` | Worker and Container deployment runbook |
 
 ## Honest limits
 

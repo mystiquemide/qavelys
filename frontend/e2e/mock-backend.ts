@@ -108,6 +108,7 @@ export async function installMockBackend(
               options.generationAuthRequired ?? false,
             generation_auth_configured:
               options.generationAuthRequired ?? false,
+            trusted_client_ip_header_configured: true,
           },
           quality_gate: {
             model_check_enabled: false,

@@ -31,6 +31,7 @@ export type HealthPayload = {
     max_generations_per_day: number | null
     generation_auth_required: boolean
     generation_auth_configured: boolean
+    trusted_client_ip_header_configured: boolean
   }
   quality_gate: {
     model_check_enabled: boolean

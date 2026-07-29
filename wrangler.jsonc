@@ -1,0 +1,71 @@
+{
+  "$schema": "./cloudflare/node_modules/wrangler/config-schema.json",
+  "name": "qavelys",
+  "main": "./cloudflare/src/index.ts",
+  "compatibility_date": "2026-07-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "./frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "containers": [
+    {
+      "class_name": "QavelysContainer",
+      "image": "./Dockerfile.cloudflare",
+      "instance_type": "basic",
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "QAVELYS_CONTAINER",
+        "class_name": "QavelysContainer"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["QavelysContainer"]
+    }
+  ],
+  "vars": {
+    "BACKBLAZE_B2_ENDPOINT": "https://s3.us-east-005.backblazeb2.com",
+    "BACKBLAZE_B2_REGION": "us-east-005",
+    "BACKBLAZE_B2_BUCKET": "generative-s3-origin-demo",
+    "ORIGIN_ALLOWED_PREFIXES": "product/,demo/,social/",
+    "ORIGIN_RULES_PATH": "./rules.json",
+    "ORIGIN_MAX_GENERATIONS_PER_MINUTE": "10",
+    "ORIGIN_MAX_GENERATIONS_PER_CLIENT_PER_HOUR": "3",
+    "ORIGIN_MAX_GENERATIONS_PER_DAY": "25",
+    "ORIGIN_REQUIRE_GENERATION_AUTH": "true",
+    "ORIGIN_TRUSTED_CLIENT_IP_HEADER": "X-Qavelys-Client-IP",
+    "GENBLAZE_PROVIDER_MODE": "live",
+    "GENBLAZE_DEFAULT_IMAGE_PROVIDER": "nvidia",
+    "GENBLAZE_IMAGE_MODEL": "black-forest-labs/flux.2-klein-4b",
+    "GENBLAZE_TIMEOUT_SECONDS": "300",
+    "GROQ_MODEL": "llama-3.3-70b-versatile",
+    "GROQ_PROMPT_REFINEMENT_ENABLED": "true",
+    "GROQ_TIMEOUT_SECONDS": "10",
+    "QUALITY_GATE_ENABLE_MODEL_CHECK": "false",
+    "QUALITY_GATE_MIN_WIDTH": "1024",
+    "QUALITY_GATE_MIN_HEIGHT": "576",
+    "QUALITY_GATE_MAX_BYTES": "5000000"
+  },
+  "secrets": {
+    "required": [
+      "BACKBLAZE_B2_KEY_ID",
+      "BACKBLAZE_B2_APPLICATION_KEY",
+      "NVIDIA_API_KEY",
+      "GROQ_API_KEY",
+      "ORIGIN_GENERATION_TOKEN"
+    ]
+  }
+}
