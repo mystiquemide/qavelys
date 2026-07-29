@@ -40,6 +40,7 @@
 - Do not overbuild a dashboard. The evidence UI supports the origin, it is not the primary product.
 - Do not use mock or fake provider data after real SDKs and keys are available.
 - Do not push or deploy without explicit approval.
+- Recording tool check: Recordly and CapCut are not installed in this VPS environment as of 2026-07-29. This does not block backend build, but demo recording/editing needs a local/desktop tool path later.
 
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
@@ -56,8 +57,9 @@
 - 2026-07-29: User asked why OpenAI/Anthropic were required and replaced them with Groq. Env contract now requires `GROQ_API_KEY` instead of OpenAI/Anthropic.
 - 2026-07-29: API key checkpoint passed. Required Backblaze B2, GMI, and Groq variables are present in `.env.local`. Added `.gitignore` to keep local secrets out of commits.
 - 2026-07-29: Step 5 boilerplate check completed. `boilerplate-ai-saas` inspected in temp. Decision: do not import scaffold before backend, because auth/database/frontend code would add unnecessary scope.
+- 2026-07-29: Step 6 recording tool check completed. Recordly and CapCut are missing in VPS environment. Backend build can proceed, recording path must be handled later.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
 - Get user approval on Phase 2 docs.
-- Run Step 6 pre-flight recording tool check, then build backend first: health, config, B2 adapter, rule engine, origin endpoint.
+- Build backend first: health, config, B2 adapter, rule engine, origin endpoint.
