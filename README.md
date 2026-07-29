@@ -1,6 +1,8 @@
 # Qavelys
 
-Generate missing media once, verify it, and serve it from Backblaze B2.
+I did not build a prompt-to-image app, a media dashboard, or a file uploader. I
+built a storage origin where a missing asset key generates itself once, proves
+how it was made, and serves from Backblaze B2 forever after.
 
 [![Backend CI](https://github.com/mystiquemide/qavelys/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/mystiquemide/qavelys/actions/workflows/backend-ci.yml)
 [![Frontend CI](https://github.com/mystiquemide/qavelys/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/mystiquemide/qavelys/actions/workflows/frontend-ci.yml)
@@ -8,40 +10,180 @@ Generate missing media once, verify it, and serve it from Backblaze B2.
 [![License: MIT](https://img.shields.io/badge/License-MIT-111111.svg)](LICENSE)
 
 [Open Qavelys](https://qavelys.onrender.com) ·
-[Read the documentation](https://qavelys.onrender.com/docs) ·
-[Inspect a verified run](https://qavelys.onrender.com/runs/9f7a1fb0-03c5-4e37-9976-125545cc83a4)
+[Inspect a verified run](https://qavelys.onrender.com/reports/9f7a1fb0-03c5-4e37-9976-125545cc83a4) ·
+[Read the docs](https://qavelys.onrender.com/docs)
 
 ![Qavelys landing page](docs/screenshots/landing-desktop.png)
 
-Qavelys is a generative media origin for applications that address assets by
-key. It checks B2 first. A missing object triggers authenticated prompt
-refinement, Genblaze candidate generation, deterministic validation, winner
-promotion, and durable evidence writes. Repeated requests return the stored B2
-object without spending generation quota.
+## The story
 
-## Core Features
+Apps reference media by key. `product/hero.png` either exists or the page
+breaks, and filling the gap means the same manual loop every time: generate an
+image somewhere, download it, upload it to storage, wire the URL, hope nobody
+can tell where it came from.
 
-- B2-first object lookup with `MISS-GENERATED` and `HIT` response evidence
-- Rules-driven generation for predictable asset key patterns
-- Groq prompt refinement and NVIDIA image generation through Genblaze
-- Deterministic format, dimensions, and size validation
-- Final, reject, source, manifest, and receipt objects stored in B2
-- SHA-256 verification across receipts and stored artifacts
-- Fail-closed generation access with client and global quotas
-- Public read-only asset, receipt, history, and verification routes
-- Responsive Origin Studio and searchable in-app documentation
+Existing tools each own one step. A generator makes a file. A bucket stores a
+file. A CDN caches a file. None of them treat a missing key as the trigger and
+none of them keep a checkable record of how the object was made.
 
-## Product Screens
+No dramatic receipt here, the proof is a live one. Run
+`9f7a1fb0-03c5-4e37-9976-125545cc83a4` on the deployed service generated a
+1328x800 PNG on first request, stored the winner, the reject, the sources, the
+manifest, and a receipt in B2, then returned a byte-identical hit on the second
+request with SHA-256 `ac29e96a117f3b458b3bfdee7968c0e5cd1b169004b87b3a10a36576bd35a9be`.
 
-### Origin Studio
+## Try it in 2 minutes
+
+No login is needed for any read-only proof route.
+
+Web path:
+
+1. Open the [verified run report](https://qavelys.onrender.com/reports/9f7a1fb0-03c5-4e37-9976-125545cc83a4).
+2. Read the B2 object paths, provider and model, quality decision, and the two
+   hashes.
+3. Open the [Origin Studio](https://qavelys.onrender.com) and watch a request
+   move through `MISS -> GENERATE -> VALIDATE -> STORE -> HIT`.
+
+Curl path (all read-only, none of these spend generation quota):
+
+```bash
+BASE=https://qavelys.onrender.com
+RUN=9f7a1fb0-03c5-4e37-9976-125545cc83a4
+
+curl -s $BASE/health
+curl -s $BASE/api/runs?limit=5          # recent receipt summaries
+curl -s $BASE/api/runs/$RUN             # the canonical receipt
+curl -s $BASE/api/verify/$RUN           # recomputes every artifact hash
+```
+
+Generation itself is fail-closed behind a server-side bearer code, so the
+public path is verify-only by design. The report and verify routes let a judge
+confirm the whole run without any credential.
+
+## How it works
+
+A read is free. A miss is where the work and the rules live. The object that
+gets served on the second request is the same object the receipt describes, and
+every transition writes durable evidence to B2.
+
+| Operation | Result |
+|---|---|
+| `GET /api/assets/{key}` | Returns the stored B2 object, never generates |
+| `GET /assets/{key}` on a hit | Serves the stored object immediately |
+| `GET /assets/{key}` on a miss | Authenticate, apply quotas, then generate once |
+| Generation without a bearer code | Rejected before any storage or provider work |
+| Repeat request for the same key | Normal B2 hit, no new generation |
+| Tampered stored object or receipt | `/api/verify` fails the matching hash check |
+
+## Ways I tried to break it
+
+Every row maps to a test in `backend/tests/` that runs under the verification
+command below.
+
+| Case | Outcome | Proof |
+|---|---|---|
+| Tamper with the final object after a good run | `/api/verify` fails the final hash check | `test_run_receipt_verifies_then_detects_tampered_final_object` |
+| Tamper with the receipt JSON | Verification fails | `test_verification_detects_tampered_receipt` |
+| Tamper with the manifest or a reject | Verification fails | `test_verification_detects_tampered_manifest_and_reject` |
+| Fire two concurrent requests for the same missing key | One generation, one hit | `test_concurrent_duplicate_requests_generate_only_once` |
+| Flood generation misses | `429` with `Retry-After`, hits still served | `test_generation_rate_limit_returns_429_without_blocking_hits` |
+| Request generation without the bearer code | Fails closed, reads stay public | `test_required_generation_auth_fails_closed_without_token` |
+| Request an unsafe asset key | `400` before any external call | `test_bad_key_returns_400` |
+| Force a provider failure | Secret-safe error receipt, no leaked provider text | `test_provider_failure_writes_secret_safe_error_receipt` |
+
+## Live proof
+
+| Item | Value |
+|---|---|
+| Live service | https://qavelys.onrender.com |
+| Verified run report | [`/reports/9f7a1fb0-...`](https://qavelys.onrender.com/reports/9f7a1fb0-03c5-4e37-9976-125545cc83a4) |
+| Prompt refinement | Groq `llama-3.3-70b-versatile` |
+| Image generation | NVIDIA NIM `black-forest-labs/flux.2-klein-4b` through Genblaze |
+| Final asset | 1328x800 PNG, 473887 bytes |
+| Final SHA-256 | `ac29e96a117f3b458b3bfdee7968c0e5cd1b169004b87b3a10a36576bd35a9be` |
+| Integrity checks | 9/9 pass, see [Production Validation](docs/PRODUCTION_VALIDATION.md) |
+
+### Product screens
 
 ![Qavelys Origin Studio showing a B2 cache hit](docs/screenshots/studio-cache-hit-desktop.png)
 
-### Verified Receipt
-
 ![Qavelys receipt verification](docs/screenshots/receipt-desktop.png)
 
-Mobile captures are available in [`docs/screenshots`](docs/screenshots).
+Mobile captures are in [`docs/screenshots`](docs/screenshots).
+
+## How this differs
+
+| Alternative | What it does | Why Qavelys is different |
+|---|---|---|
+| Backblaze B2 upload / any bucket | Stores a file you already made | The missing key triggers generation, and B2 holds the provenance, not just bytes |
+| Prompt-to-image apps | Produce a file you then place yourself | Addressed by asset key and served like a normal origin on the second request |
+| Caching CDN or image proxy | Caches objects that already exist | Creates the object that did not exist, once, with a verifiable receipt |
+
+## What's real
+
+The shipped path is real and there are no mocked values in this repository. The
+verification is deterministic code that recomputes and compares hashes. Groq
+and NVIDIA are real external calls with graceful failure receipts, not a model
+pretending to decide truth. One controlled production run is recorded end to end
+in [Production Validation](docs/PRODUCTION_VALIDATION.md).
+
+Pending: a recorded demo video.
+
+```bash
+# 53 backend and CLI tests, no network needed
+PYTHONPATH=backend PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+  .venv/bin/python -m pytest -q
+
+# 26 desktop and mobile browser tests
+npm --prefix frontend run test:e2e
+
+# Full release QA
+./bin/qavelys qa full --timeout 300
+```
+
+## Honest limitations
+
+- Qavelys is an HTTP origin, not a complete signed S3 proxy.
+- Quality checks are deterministic media checks (format, dimensions, size), not
+  subjective image scoring.
+- Rate counters and active-key locks are process-local, so multiple workers
+  need shared coordination.
+- The code is unaudited hackathon-stage software.
+- Public receipts can carry prompt provenance, so confidential prompts must not
+  be sent to a public deployment.
+- The live service runs on a free Render instance and can cold start.
+
+## B2 object layout and receipt
+
+B2 is the system of record. Qavelys needs no application database for completed
+runs because the receipt and its related objects stay in B2.
+
+```text
+sources/{run_id}/...        original and refined prompt, matched rule
+final/{key}                 promoted asset
+rejects/{run_id}/...        non-winning candidates with reasons
+receipts/{run_id}.json      canonical receipt
+receipts/by-key/{key}.json  pointer to the current receipt
+genblaze/runs/.../manifest.json   generation manifest
+```
+
+Receipt shape (real keys, from `backend/app/origin.py`):
+
+```json
+{
+  "schema_version": "1.0",
+  "run_id": "9f7a1fb0-03c5-4e37-9976-125545cc83a4",
+  "asset_key": "demo/...",
+  "status": "completed",
+  "rule": { "id": "...", "sha256": "...", "prompt": "..." },
+  "genblaze": { "provider": "nvidia-image", "model": "black-forest-labs/flux.2-klein-4b",
+                "manifest_key": "...", "manifest_sha256": "..." },
+  "prompt_refinement": { "provider": "groq", "status": "..." },
+  "b2": { "final_key": "final/...", "rejects": [], "sources": [], "receipt_key": "receipts/..." },
+  "quality_gate": { "...": "..." },
+  "hashes": { "asset_sha256": "ac29e96a...bd35a9be" }
+}
+```
 
 ## Architecture
 
@@ -59,44 +201,26 @@ flowchart LR
     J --> C
 ```
 
-Backblaze B2 is the system of record. Qavelys does not need an application
-database for completed runs because canonical receipts and their related
-objects remain in B2.
-
 See [Architecture](docs/ARCHITECTURE.md) for object layout, trust boundaries,
 receipts, and request sequencing.
 
-## Quick Start
-
-Prerequisites:
-
-- Python 3.12
-- Node.js 22
-- Backblaze B2 S3-compatible credentials
-- NVIDIA NIM and Groq API keys
+## Run locally
 
 ```bash
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r backend/requirements-dev.txt
-cp .env.example .env.local
-
-.venv/bin/python -m uvicorn app.main:app \
-  --app-dir backend \
-  --host 127.0.0.1 \
-  --port 8000
+git clone https://github.com/mystiquemide/qavelys.git
+cd qavelys
+python3.12 -m venv .venv && .venv/bin/python -m pip install -r backend/requirements-dev.txt
+cp .env.example .env.local   # fill B2, NVIDIA, and Groq values
+.venv/bin/python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-In another terminal:
+Frontend in another terminal:
 
 ```bash
-cd frontend
-npm ci
-npm run dev
+cd frontend && npm ci && npm run dev   # http://127.0.0.1:5173
 ```
 
-Open `http://127.0.0.1:5173`.
-
-## Environment
+### Environment
 
 | Variable | Required | Purpose |
 |---|---:|---|
@@ -109,12 +233,11 @@ Open `http://127.0.0.1:5173`.
 | `ORIGIN_REQUIRE_GENERATION_AUTH` | Production | Enables fail-closed generation auth |
 | `ORIGIN_GENERATION_TOKEN` | Production | Bearer access code for generation misses |
 
-All supported settings and safe defaults are documented in
-[`.env.example`](.env.example) and the
+All settings and safe defaults are in [`.env.example`](.env.example) and the
 [configuration reference](https://qavelys.onrender.com/docs/configuration).
 Never commit `.env.local`.
 
-## API
+### API
 
 | Method | Route | Purpose |
 |---|---|---|
@@ -127,72 +250,18 @@ Never commit `.env.local`.
 | `GET` | `/reports/{run_id}` | Render a human-readable run report |
 | `GET` | `/api/docs` | OpenAPI explorer |
 
-## Verification
-
-```bash
-# Backend and CLI tests
-PYTHONPATH=backend PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
-  .venv/bin/python -m pytest -q
-
-# Frontend checks
-npm --prefix frontend run lint
-npm --prefix frontend run build
-npm --prefix frontend run test:e2e
-
-# Cloudflare Worker checks
-npm --prefix cloudflare run check
-
-# Full release QA
-./bin/qavelys qa full --timeout 300
-```
-
-The controlled production run documented in
-[Production Validation](docs/PRODUCTION_VALIDATION.md) passed all nine receipt
-and artifact integrity checks, followed by a byte-identical B2 hit.
-
 ## Deployment
 
 The active service runs as a Docker web service on Render. Cloudflare Container
-and Railway configurations are also maintained.
-
-See [Deployment](docs/DEPLOYMENT.md) for prerequisites, environment variables,
-platform guides, and post-deploy checks.
-
-## Repository Layout
-
-```text
-.
-├── backend/          FastAPI service, providers, storage, and tests
-├── frontend/         React, TypeScript, Vite, and Playwright
-├── cloudflare/       Worker routing and Container integration
-├── qavelys_cli/      Release and production QA commands
-├── docs/             Architecture, operations, security, and deployment
-├── ops/              Reviewed infrastructure policy proposals
-├── rules.json        Asset-key generation rules
-└── render.yaml       Active Render service configuration
-```
+and Railway configurations are also maintained. See
+[Deployment](docs/DEPLOYMENT.md) for platform guides and post-deploy checks.
 
 ## Security
 
 Generation credentials stay server-side. Production generation fails closed
-without a configured bearer code, and quotas apply only to new B2 misses.
-Public receipts can contain prompt provenance, so confidential prompts must not
-be sent to a public deployment.
-
-Read [SECURITY.md](SECURITY.md) before reporting a vulnerability or exposing a
+without a configured bearer code, and quotas apply only to new B2 misses. Read
+[SECURITY.md](SECURITY.md) before reporting a vulnerability or exposing a
 deployment.
-
-## Limits
-
-Qavelys is an HTTP origin, not a complete signed S3 proxy. Quality checks are
-deterministic media checks rather than subjective image scoring. Rate counters
-and active-key locks are process-local, so multiple workers require shared
-coordination.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, verification, and pull request
-guidance.
 
 ## License
 
