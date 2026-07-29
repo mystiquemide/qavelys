@@ -29,9 +29,9 @@
 
 ## API Key Status
 - GitHub access: authenticated as mystiquemide.
-- Backblaze B2 keys: missing as of 2026-07-29. `BACKBLAZE_B2_KEY_ID`, `BACKBLAZE_B2_APPLICATION_KEY`, and `BACKBLAZE_B2_BUCKET` were not present in the shell or project env files.
-- Genblaze/provider keys: missing as of 2026-07-29. `GMI_API_KEY` was not present.
-- Groq key: missing as of 2026-07-29. User replaced OpenAI/Anthropic with Groq, so `GROQ_API_KEY` is the required LLM quality/reasoning key.
+- Backblaze B2 keys: present as of 2026-07-29 in local `.env.local`. Secret values were not printed.
+- Genblaze/provider keys: `GMI_API_KEY` present as of 2026-07-29 in local `.env.local`.
+- Groq key: `GROQ_API_KEY` present as of 2026-07-29 in local `.env.local`. User replaced OpenAI/Anthropic with Groq, so Groq is the required LLM quality/reasoning key.
 - OpenAI/Anthropic keys: removed from required key gate as of 2026-07-29.
 
 ## Known Gotchas
@@ -53,10 +53,9 @@
 - 2026-07-29: User confirmed operating rules: private GitHub repo, commit/push at every milestone, update `memory.md` at every checkpoint, backend first and frontend last.
 - 2026-07-29: API key checkpoint failed. Required Backblaze B2, Genblaze/GMI, OpenAI, and Anthropic env vars were missing. Build paused at the API key gate.
 - 2026-07-29: User asked why OpenAI/Anthropic were required and replaced them with Groq. Env contract now requires `GROQ_API_KEY` instead of OpenAI/Anthropic.
+- 2026-07-29: API key checkpoint passed. Required Backblaze B2, GMI, and Groq variables are present in `.env.local`. Added `.gitignore` to keep local secrets out of commits.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
 - Get user approval on Phase 2 docs.
-- Add required credentials to a local `.env.local` or shell environment: Backblaze B2, GMI, and Groq.
-- Re-run API key check before backend build.
-- Build backend first after approval: health, config, B2 adapter, rule engine, origin endpoint.
+- Run Step 5/6 repo and tool checks, then build backend first: health, config, B2 adapter, rule engine, origin endpoint.
