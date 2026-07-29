@@ -8,7 +8,7 @@ durable state store, so the service does not need a Render database or disk.
 `render.yaml` defines:
 
 - The root Dockerfile and build context
-- One free instance in Ohio
+- One free instance in Virginia
 - `GET /health` as the deployment health check
 - Deployment after GitHub checks pass
 - Non-secret production defaults

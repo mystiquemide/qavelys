@@ -3,7 +3,7 @@ services:
     name: qavelys
     runtime: docker
     plan: free
-    region: ohio
+    region: virginia
     repo: https://github.com/mystiquemide/qavelys
     branch: main
     dockerfilePath: ./Dockerfile

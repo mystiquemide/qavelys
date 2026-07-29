@@ -18,7 +18,7 @@ state store, so no Render database or disk is required.
 | Setting | Value |
 |---|---|
 | Runtime | Root Dockerfile |
-| Region | Ohio |
+| Region | Virginia |
 | Plan | Free |
 | Instances | One |
 | Health check | `GET /health` |
