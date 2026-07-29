@@ -113,6 +113,22 @@ cd frontend && npm run build
 cd frontend && npm run test:e2e
 ```
 
+## Production QA CLI
+
+Run safe health, configuration, API, proof-flow, build, and deployment checks
+from one terminal interface:
+
+```bash
+./bin/qavelys health
+./bin/qavelys flow run read-only-proof
+./bin/qavelys qa
+./bin/qavelys qa full --timeout 300
+```
+
+The CLI defaults to read-only routes and writes JSON, Markdown, and JUnit
+evidence under `artifacts/qa/`. See `docs/cli.md`, `docs/qa.md`, and
+`docs/troubleshooting.md`.
+
 ## Checkpoints
 
 Every completed checkpoint must update `memory.md`, commit, and push. Use the
@@ -149,6 +165,9 @@ python scripts/checkpoint.py \
 | `/docs` | In-app Diátaxis portal |
 | `docs/DOCS_INFORMATION_ARCHITECTURE.md` | Portal taxonomy and evidence map |
 | `docs/CLOUDFLARE_DEPLOYMENT.md` | Worker and Container deployment runbook |
+| `docs/cli.md` | QA CLI command reference |
+| `docs/qa.md` | Standard, full, and production QA |
+| `docs/troubleshooting.md` | CLI and deployment troubleshooting |
 
 ## Honest limits
 

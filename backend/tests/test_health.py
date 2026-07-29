@@ -18,6 +18,12 @@ def test_health_is_secret_safe_and_reports_dependencies() -> None:
     assert "b2" in payload
     assert "genblaze" in payload
     assert "groq" in payload
+    assert "endpoint" not in payload["b2"]
+    assert "bucket" not in payload["b2"]
+    assert "model" not in payload["groq"]
+    assert "public_base_url" not in payload["origin"]
+    assert "rules_path" not in payload["origin"]
+    assert "allowed_prefixes" not in payload["origin"]
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["referrer-policy"] == "no-referrer"

@@ -49,7 +49,7 @@ export function HealthPill({ health, onRetry }: Props) {
       role="status"
       title={
         ready
-          ? `B2 ${health.data.b2.bucket ?? 'configured'} · origin ready`
+          ? 'B2 and generation services configured'
           : 'Backend online; some services not configured'
       }
     >

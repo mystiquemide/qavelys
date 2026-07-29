@@ -199,6 +199,21 @@ test.describe('Qavelys smoke', () => {
     await expect(
       page.getByRole('link', { name: 'Errors and rate limits' }),
     ).toBeVisible()
+    await search.fill('read-only production QA')
+    await expect(
+      page.getByRole('link', { name: 'QA command line' }),
+    ).toBeVisible()
+    await page.getByRole('link', { name: 'QA command line' }).click()
+    await expect(page).toHaveURL(/\/docs\/cli$/)
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'QA command line' }),
+    ).toBeVisible()
+    await page.goto('/docs')
+    if (mobile) {
+      await page
+        .getByRole('button', { name: 'Browse documentation' })
+        .click()
+    }
     await search.fill('')
 
     await page

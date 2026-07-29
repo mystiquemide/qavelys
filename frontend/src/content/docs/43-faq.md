@@ -26,7 +26,9 @@ No. Use the documented HTTP API and OpenAPI schema. The repository currently has
 
 ## Is there a CLI?
 
-The repository includes focused backend verification scripts. A unified public CLI is not part of the current product contract unless documented in the CLI reference after implementation.
+Yes. The repository includes a read-only production QA CLI for configuration,
+health, API, proof-flow, build, browser, diagnostic, and deployment checks. See
+[QA command line](/docs/cli).
 
 ## Where is state stored?
 

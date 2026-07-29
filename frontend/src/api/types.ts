@@ -3,41 +3,26 @@ export type HealthPayload = {
   service: string
   b2: {
     configured: boolean
-    endpoint: string | null
-    region: string | null
-    bucket: string | null
     key_id_present: boolean
     application_key_present: boolean
   }
   genblaze: {
     configured: boolean
-    provider_mode: string | null
-    default_image_provider: string | null
     nvidia_api_key_present: boolean
   }
   groq: {
     configured: boolean
-    model: string | null
     api_key_present: boolean
     prompt_refinement_enabled: boolean
     prompt_refinement_configured: boolean
   }
   origin: {
-    public_base_url: string | null
-    allowed_prefixes: string[]
-    rules_path: string | null
     max_generations_per_minute: number | null
     max_generations_per_client_per_hour: number | null
     max_generations_per_day: number | null
     generation_auth_required: boolean
     generation_auth_configured: boolean
     trusted_client_ip_header_configured: boolean
-  }
-  quality_gate: {
-    model_check_enabled: boolean
-    min_width: number | null
-    min_height: number | null
-    max_bytes: number | null
   }
 }
 

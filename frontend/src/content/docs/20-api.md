@@ -96,7 +96,9 @@ Returns server-rendered HTML with the asset, provider evidence, B2 paths, hashes
 
 `GET /health`
 
-Returns service status, configuration presence flags, provider modes, quotas, and quality defaults. Secret values are never returned.
+Returns service status, configuration presence flags, generation quotas, and
+authentication readiness. Secret values, bucket names, endpoints, model names,
+rules paths, and public-origin configuration are never returned.
 
 ## Client examples
 

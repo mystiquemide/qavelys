@@ -34,7 +34,12 @@ jobs:
         run: python -m pytest -q
 
       - name: Run static security scan
-        run: bandit -r backend/app backend/scripts -q
+        run: >-
+          python -m bandit -r backend/app backend/scripts qavelys_cli
+          -x qavelys_cli/tests -q
+
+      - name: Validate QA CLI
+        run: python -m qavelys_cli config check --ci --json
 
       - name: Scan tracked files for credential patterns
         shell: bash
@@ -67,3 +72,10 @@ jobs:
 
       - name: Build backend container
         run: docker build --tag qavelys:ci .
+
+      - name: Upload QA evidence on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qavelys-qa-evidence
+          path: artifacts/qa/
