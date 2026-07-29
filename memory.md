@@ -85,6 +85,9 @@ memory.md
 - 2026-07-29: Task 9 judge proof page tests passed as part of the full backend suite. Result: `27 passed in 0.78s`. `/judge/{run_id}` renders the final asset, verification checks, B2 bucket and object paths, provider/model, manifest, rule, winner, dimensions, rejects, hashes, and a copyable origin request.
 - 2026-07-29: Task 9 live page passed local HTTP checks for run `0b6b9812-b07d-4e09-9627-0fbecc816f73`; the HTML and final PNG both returned HTTP 200, and the page loaded in under two seconds locally.
 - 2026-07-29: Task 9 visual checks passed in Chromium at `1440x1000` and `390x844`. The generated asset rendered at both sizes, all evidence remained readable, long object keys and hashes wrapped without overflow, and no UI elements overlapped.
+- 2026-07-29: User paused further UI work after the judge proof checkpoint. The uncommitted Task 10 demo page was removed completely, the local UI server was stopped, and the worktree returned to the pushed `e180aed` state before backend hardening continued.
+- 2026-07-29: Backend hardening checkpoint passed with `29 passed in 0.82s`. Added generation-rate enforcement, `429` plus `Retry-After: 60`, proof that B2 hits bypass the generation limit, and a concurrent duplicate-request test proving one generation plus one hit.
+- 2026-07-29: The per-key concurrency test passed 20 consecutive runs. The per-key lock registry now reference-counts active users and removes idle locks, preventing arbitrary requested keys from accumulating permanent in-memory lock entries.
 
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
@@ -112,9 +115,10 @@ memory.md
 - 2026-07-29: Task 7 completed. Added deterministic quality checks for image readability, true format, dimensions, and byte size; generated the rule-configured candidate count through Genblaze; ranked passing candidates; promoted one winner; stored every non-winner under the B2 `rejects/` hierarchy with decision metadata; and exposed winner/reject evidence on the origin response.
 - 2026-07-29: Task 8 completed. Added canonical success receipts, by-key receipt pointers, receipt SHA-256 metadata on both receipt and final objects, `/api/runs/{run_id}`, and tamper-aware `/api/verify/{run_id}` checks for receipt, final, manifest, and reject integrity.
 - 2026-07-29: Task 9 completed. Added a responsive server-rendered `/judge/{run_id}` proof page driven by live B2 receipt and verification data, with the generated final asset as the primary visual and no separate frontend data store.
+- 2026-07-29: Backend hardening checkpoint completed while Task 10 UI remains paused. The configured `ORIGIN_MAX_GENERATIONS_PER_MINUTE` now applies only to new B2 misses, concurrent duplicate requests remain idempotent, and idle key locks are cleaned up.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
-- Start Task 10, demo page.
-- Show a controlled missing-asset request, generation progress, first-response `MISS-GENERATED`, and second-response `HIT`.
-- Link the completed run directly to its judge proof page.
+- Keep Task 10 demo UI paused until the user explicitly resumes frontend work.
+- Continue backend audit and submission-readiness checks that do not require UI changes.
+- Document or apply a B2 lifecycle policy for `rejects/` only after explicit approval because it deletes stored objects over time.

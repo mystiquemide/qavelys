@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import hashlib
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 from fastapi.testclient import TestClient
 
@@ -72,6 +75,50 @@ def test_first_request_generates_and_second_request_hits_storage() -> None:
     assert first.headers["x-origin-receipt"].startswith("/api/runs/")
     assert second.headers["x-origin-receipt"] == first.headers["x-origin-receipt"]
     assert storage.objects["final/demo/task5.png"].info.metadata["origin-status"] == "final"
+
+
+def test_concurrent_duplicate_requests_generate_only_once() -> None:
+    storage = MemoryStorage()
+    generator = BlockingGenerator()
+    service = OriginService(storage, _rule_engine(), generator)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(service.resolve, "demo/concurrent.png")
+        assert generator.started.wait(timeout=1)
+        second = pool.submit(service.resolve, "demo/concurrent.png")
+        time.sleep(0.05)
+        generator.release.set()
+        results = (first.result(timeout=2), second.result(timeout=2))
+
+    assert generator.count == 1
+    assert {result.cache_status for result in results} == {"MISS-GENERATED", "HIT"}
+    assert results[0].run_id == results[1].run_id
+
+
+def test_generation_rate_limit_returns_429_without_blocking_hits() -> None:
+    storage = MemoryStorage()
+    service = OriginService(
+        storage,
+        _rule_engine(),
+        DeterministicImageGenerator(),
+        max_generations_per_minute=1,
+    )
+    app.dependency_overrides[get_origin_service] = lambda: service
+    client = TestClient(app)
+
+    try:
+        first = client.get("/assets/demo/limited-a.png")
+        hit = client.get("/assets/demo/limited-a.png")
+        limited = client.get("/assets/demo/limited-b.png")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert first.status_code == 200
+    assert hit.status_code == 200
+    assert hit.headers["x-origin-cache"] == "HIT"
+    assert limited.status_code == 429
+    assert limited.headers["retry-after"] == "60"
+    assert service._locks == {}
 
 
 def test_bad_key_returns_400() -> None:
@@ -237,6 +284,20 @@ class FailingGenerator:
             model="black-forest-labs/flux.2-klein-4b",
             error_type="provider_failure",
         )
+
+
+class BlockingGenerator:
+    def __init__(self) -> None:
+        self.count = 0
+        self.started = threading.Event()
+        self.release = threading.Event()
+        self._fixture = DeterministicImageGenerator()
+
+    def generate(self, rule_match: object) -> GeneratedMedia:
+        self.count += 1
+        self.started.set()
+        assert self.release.wait(timeout=1)
+        return self._fixture.generate(rule_match)
 
 
 class StaticGenblazeGenerator:

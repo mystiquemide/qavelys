@@ -4,11 +4,14 @@ import hashlib
 import json
 import re
 import threading
+import time
+from collections import deque
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
-from typing import Protocol
+from typing import Iterator, Protocol
 
 from genblaze_core.models.manifest import Manifest
 
@@ -32,6 +35,10 @@ class InvalidRunId(ValueError):
 
 
 class RunNotFound(LookupError):
+    pass
+
+
+class GenerationRateLimitExceeded(RuntimeError):
     pass
 
 
@@ -73,12 +80,19 @@ class OriginService:
         storage: StorageAdapter,
         rules: RuleEngine,
         generator: MediaGenerator,
+        *,
+        max_generations_per_minute: int = 10,
     ) -> None:
+        if max_generations_per_minute <= 0:
+            raise ValueError("Generation rate limit must be positive")
         self.storage = storage
         self.rules = rules
         self.generator = generator
-        self._locks: dict[str, threading.Lock] = {}
+        self.max_generations_per_minute = max_generations_per_minute
+        self._locks: dict[str, tuple[threading.Lock, int]] = {}
         self._locks_guard = threading.Lock()
+        self._generation_timestamps: deque[float] = deque()
+        self._rate_limit_guard = threading.Lock()
 
     def resolve(self, raw_key: str) -> OriginResult:
         key = normalize_asset_key(
@@ -98,6 +112,7 @@ class OriginService:
             existing = self._load_existing(final_key, key)
             if existing is not None:
                 return existing
+            self._claim_generation_slot()
             return self._generate_fixture(final_key, rule_match)
 
     def _load_existing(
@@ -432,9 +447,37 @@ class OriginService:
             },
         )
 
-    def _key_lock(self, key: str) -> threading.Lock:
+    @contextmanager
+    def _key_lock(self, key: str) -> Iterator[None]:
         with self._locks_guard:
-            return self._locks.setdefault(key, threading.Lock())
+            lock, users = self._locks.get(key, (threading.Lock(), 0))
+            self._locks[key] = (lock, users + 1)
+        lock.acquire()
+        try:
+            yield
+        finally:
+            lock.release()
+            with self._locks_guard:
+                current_lock, current_users = self._locks[key]
+                if current_users == 1:
+                    del self._locks[key]
+                else:
+                    self._locks[key] = (current_lock, current_users - 1)
+
+    def _claim_generation_slot(self) -> None:
+        now = time.monotonic()
+        cutoff = now - 60
+        with self._rate_limit_guard:
+            while (
+                self._generation_timestamps
+                and self._generation_timestamps[0] <= cutoff
+            ):
+                self._generation_timestamps.popleft()
+            if len(self._generation_timestamps) >= self.max_generations_per_minute:
+                raise GenerationRateLimitExceeded(
+                    "Generation rate limit exceeded; retry after the current window"
+                )
+            self._generation_timestamps.append(now)
 
 
 @lru_cache(maxsize=1)
@@ -449,7 +492,12 @@ def get_origin_service() -> OriginService:
     )
     storage = B2StorageClient(settings=settings)
     generator = GenblazeImageGenerator(settings, storage)
-    return OriginService(storage, rules, generator)
+    return OriginService(
+        storage,
+        rules,
+        generator,
+        max_generations_per_minute=settings.origin_max_generations_per_minute,
+    )
 
 
 def _canonical_json(payload: dict[str, object]) -> bytes:

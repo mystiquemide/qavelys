@@ -7,6 +7,7 @@ from app.config import get_settings
 from app.generation import MediaGenerationError
 from app.judge import render_judge_page
 from app.origin import (
+    GenerationRateLimitExceeded,
     InvalidRunId,
     NoMatchingRule,
     OriginService,
@@ -41,6 +42,12 @@ def get_asset(
         raise HTTPException(status_code=502, detail="B2 storage request failed") from exc
     except MediaGenerationError as exc:
         raise HTTPException(status_code=502, detail="Media generation failed") from exc
+    except GenerationRateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=429,
+            detail=str(exc),
+            headers={"Retry-After": "60"},
+        ) from exc
 
     headers = {
         "X-Origin-Cache": result.cache_status,
