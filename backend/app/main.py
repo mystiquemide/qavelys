@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi.responses import HTMLResponse
 
 from app.config import get_settings
 from app.generation import MediaGenerationError
+from app.judge import render_judge_page
 from app.origin import (
     InvalidRunId,
     NoMatchingRule,
@@ -93,6 +95,32 @@ def verify_run(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except B2StorageError as exc:
         raise HTTPException(status_code=502, detail="B2 storage request failed") from exc
+
+
+@app.get("/judge/{run_id}", response_class=HTMLResponse)
+def judge_run(
+    run_id: str,
+    service: OriginService = Depends(get_origin_service),
+) -> HTMLResponse:
+    try:
+        receipt = service.get_run(run_id)
+        verification = service.verify_run(run_id)
+    except InvalidRunId as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RunNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except B2StorageError as exc:
+        raise HTTPException(status_code=502, detail="B2 storage request failed") from exc
+
+    settings = get_settings()
+    return HTMLResponse(
+        render_judge_page(
+            receipt,
+            verification,
+            public_base_url=settings.origin_public_base_url,
+            bucket=settings.backblaze_b2_bucket,
+        )
+    )
 
 
 @app.get("/health")

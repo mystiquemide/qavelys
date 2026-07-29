@@ -208,6 +208,26 @@ def test_run_receipt_verifies_then_detects_tampered_final_object() -> None:
     assert tampered.json()["checks"]["final_hash"] is False
 
 
+def test_judge_page_renders_verified_run_evidence() -> None:
+    storage = MemoryStorage()
+    service = OriginService(storage, _rule_engine(), DeterministicImageGenerator())
+    app.dependency_overrides[get_origin_service] = lambda: service
+    client = TestClient(app)
+
+    try:
+        generated = client.get("/assets/demo/judge.png")
+        run_id = generated.headers["x-origin-run-id"]
+        page = client.get(f"/judge/{run_id}")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert page.status_code == 200
+    assert "VERIFIED" in page.text
+    assert "final/demo/judge.png" in page.text
+    assert run_id in page.text
+    assert "Copy curl" in page.text
+
+
 class FailingGenerator:
     def generate(self, rule_match: object) -> object:
         raise MediaGenerationError(
