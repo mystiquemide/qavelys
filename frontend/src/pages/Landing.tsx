@@ -1,0 +1,29 @@
+import { LandingFooterCta } from '../components/LandingFooterCta'
+import { LandingHeader } from '../components/LandingHeader'
+import { LandingHero } from '../components/LandingHero'
+import { LandingHowItWorks } from '../components/LandingHowItWorks'
+import { LandingProofStrip } from '../components/LandingProofStrip'
+import type { HealthState } from '../api/types'
+
+type Props = {
+  health: HealthState
+  onRetryHealth?: () => void
+}
+
+/**
+ * SR-71 landing rebuild.
+ * L1–L5 approved. L6 full-page review complete.
+ */
+export function Landing({ health, onRetryHealth }: Props) {
+  return (
+    <div className="min-h-screen bg-bg text-fg" data-testid="landing-page">
+      <LandingHeader health={health} onRetryHealth={onRetryHealth} />
+      <main className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-10">
+        <LandingHero health={health} />
+        <LandingHowItWorks />
+        <LandingProofStrip />
+        <LandingFooterCta />
+      </main>
+    </div>
+  )
+}

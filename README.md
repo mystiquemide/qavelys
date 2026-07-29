@@ -1,71 +1,123 @@
 # Qavelys
 
-Generate once. Serve from B2.
+**Generate once. Serve from B2.**
 
-A B2-backed generative media origin for the Backblaze Generative Media
-Hackathon. A request first checks Backblaze B2. Missing assets are refined with
-Groq, generated as multiple candidates through Genblaze and NVIDIA NIM,
-quality-gated, promoted to a durable B2 key, and linked to hash-verifiable
-receipts. Repeated requests are ordinary B2 hits.
+A B2-backed generative media origin. A request first checks Backblaze B2.
+Missing assets are refined with Groq, generated as candidates through Genblaze
+and NVIDIA NIM, quality-gated, promoted to a durable B2 key, and linked to
+hash-verifiable receipts. Repeated requests are ordinary B2 hits.
 
-Frontend work is intentionally paused. The backend and its existing
-server-rendered judge proof route are the current source of truth.
+## Product UI
 
-## Backend Flow
+| Route | Purpose |
+|---|---|
+| `/` | Landing: thesis, pipeline, verified proof |
+| `/studio` | Origin studio: generate, cache check, evidence, history |
+| `/runs/{run_id}` | Live receipt + integrity checks |
+| `/judge/{run_id}` | Server-rendered full run report (API path name unchanged) |
 
-```text
-GET /assets/{key}
-  -> validate key and check B2 final/{key}
-  -> return HIT when present
-  -> match rules.json on miss
-  -> refine prompt with Groq, with fallback
-  -> generate two candidates through Genblaze + NVIDIA
-  -> reject unsafe or lower-ranked candidates
-  -> store sources, candidates, manifest, final asset, and receipt in B2
-  -> return MISS-GENERATED
-```
+## Quick start
 
-## Start
+### Backend
 
 ```bash
-python3.12 -m venv .venv
+python -m venv .venv
+# Windows
+.\.venv\Scripts\python -m pip install -r backend/requirements-dev.txt
+# Unix
 .venv/bin/python -m pip install -r backend/requirements-dev.txt
+
 cp .env.example .env.local
+# fill Backblaze, NVIDIA, Groq values
+
+# Windows
+.\.venv\Scripts\python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+# Unix
 .venv/bin/uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-The required values are documented in `.env.example`. Never commit
-`.env.local`.
-
-The backend also has a production-shaped container:
+### Frontend
 
 ```bash
-docker build -t qavelys .
-docker run --rm --env-file .env.local -p 127.0.0.1:8000:8000 qavelys
+cd frontend
+npm install
+npm run dev
 ```
+
+Open `http://127.0.0.1:5173`. The Vite dev server proxies `/health`, `/assets`,
+`/api`, `/judge`, and `/openapi.json` to the backend.
+
+## Demo path (judges / reviewers)
+
+1. Open the landing and confirm the verified seed image loads from B2.
+2. Open **Origin studio** (preloads the verified seed without spending providers).
+3. Mint a **new** unique key (do not reuse a known HIT key if you want a miss).
+4. Press **Generate asset** (may take several seconds).
+5. Press **Check B2 cache** and confirm **HIT**.
+6. Open **receipt** and integrity checks, or **run report**.
+
+Verified seed (no generation cost when already in B2):
+
+- Asset: `demo/curl-e2e-fixed-20260729112509.png`
+- Run: `3a6e355e-84ee-4049-9a51-96962a5b11b7`
+
+## API
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/health` | Secret-safe readiness |
+| GET | `/assets/{key}` | B2 hit or generate on miss |
+| GET | `/api/runs?limit=20` | Recent runs |
+| GET | `/api/runs/{run_id}` | Receipt JSON |
+| GET | `/api/verify/{run_id}` | Integrity recompute |
+| GET | `/judge/{run_id}` | Human-readable report HTML |
+
+Allowed key prefixes: `product/`, `demo/`, `social/` (see `rules.json`).
+
+## Screenshots
+
+| | |
+|---|---|
+| Landing | ![Landing desktop](docs/screenshots/landing-desktop.png) |
+| Studio (B2 HIT) | ![Studio seed](docs/screenshots/studio-seed-desktop.png) |
+| Receipt | ![Receipt](docs/screenshots/receipt-desktop.png) |
+
+More: `docs/screenshots/` · dry-run notes: `docs/DRY_RUN_REPORT.md`.
+
+## Tests
+
+Install **dev** backend deps first (includes pytest):
 
 ```bash
-curl -i http://localhost:8000/assets/demo/lifestyle.png
-curl -i http://localhost:8000/assets/demo/lifestyle.png
-curl -s http://localhost:8000/api/runs?limit=5
+# backend
+.\.venv\Scripts\python -m pip install -r backend/requirements-dev.txt
+.\.venv\Scripts\python -m pytest -q
+
+# frontend build
+cd frontend && npm run build
+
+# e2e smoke (requires backend :8000 + frontend :5173)
+cd frontend && npm run test:e2e
 ```
 
-The first asset request invokes external providers if the key is absent. Use an
-existing run with the integrity script when you need a no-cost verification.
 
-```bash
-.venv/bin/python backend/scripts/check_run_integrity.py RUN_ID
-```
+## Docs
 
-## Test
+| File | Content |
+|---|---|
+| `docs/FRONTEND_HANDOFF.md` | Frontend contracts |
+| `docs/FRONTEND_PLAN.md` | UI plan |
+| `docs/SR71_LANDING.md` | Landing section gates |
+| `docs/ARCHITECTURE.md` | System design |
+| `docs/BACKEND_RUNBOOK.md` | Operations |
+| `docs/SECURITY.md` | Limits and risks |
+| `docs/HALLMARK_AUDIT.md` | Design audit |
+| `docs/WEBSITE_UX_AUDIT.md` | UX / submission audit |
 
-```bash
-.venv/bin/python -m pytest -q
-.venv/bin/bandit -r backend/app backend/scripts -q
-.venv/bin/python -m pip check
-```
+## Honest limits
 
-See `docs/BACKEND_RUNBOOK.md` for API, B2 layout, operational limits, and live
-checks. See `docs/SECURITY.md` for the current audit and accepted dependency
-constraint. Architecture and judging strategy are in `docs/ARCHITECTURE.md` and
-`docs/WIN_PLAN.md`.
+Not claimed: full S3 protocol, signed proxy, multi-provider fallback, AI visual
+scoring, or cryptographically signed receipts. Validation is format, dimensions,
+size, and related deterministic checks.
+
+Do not deploy without explicit approval. Never commit `.env.local`.

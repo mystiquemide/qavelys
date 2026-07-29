@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Qavelys">
+  <rect width="64" height="64" rx="14" fill="#141314"/>
+  <!-- Open ring + tail = origin Q -->
+  <circle
+    cx="30.5"
+    cy="30.5"
+    r="13.5"
+    fill="none"
+    stroke="#FB460D"
+    stroke-width="7"
+    stroke-linecap="round"
+    stroke-dasharray="72 14"
+    stroke-dashoffset="8"
+    transform="rotate(40 30.5 30.5)"
+  />
+  <path
+    d="M39 39 L48.5 48.5"
+    stroke="#FB460D"
+    stroke-width="7"
+    stroke-linecap="round"
+  />
+</svg>

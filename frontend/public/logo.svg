@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Qavelys">
+  <!-- Media frame + origin Q -->
+  <rect x="8" y="8" width="48" height="48" rx="11" stroke="#FB460D" stroke-width="5.5"/>
+  <circle cx="38" cy="36" r="12" stroke="#FB460D" stroke-width="5.5"/>
+  <path d="M46.5 44.5 L53 51" stroke="#FB460D" stroke-width="5.5" stroke-linecap="round"/>
+</svg>

@@ -272,6 +272,9 @@ class OriginService:
             if not isinstance(payload, dict):
                 continue
             genblaze = payload.get("genblaze", {})
+            error_type = payload.get("error_type", "")
+            if not error_type and isinstance(genblaze, dict):
+                error_type = genblaze.get("error_type", "") or ""
             runs.append(
                 {
                     "run_id": payload.get("run_id", ""),
@@ -291,6 +294,7 @@ class OriginService:
                         if isinstance(genblaze, dict)
                         else ""
                     ),
+                    "error_type": error_type if isinstance(error_type, str) else "",
                     "receipt_key": key,
                     "receipt_sha256": stored.sha256,
                 }
