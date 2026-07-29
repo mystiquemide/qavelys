@@ -111,6 +111,26 @@ cd frontend && npm run build
 cd frontend && npm run test:e2e
 ```
 
+## Checkpoints
+
+Every completed checkpoint must update `memory.md`, commit, and push. Use the
+tracked checkpoint command so those actions happen together:
+
+```bash
+python scripts/checkpoint.py \
+  "Documentation portal checkpoint completed and verified." \
+  --commit "docs: add in-app documentation portal"
+```
+
+Validate an entry without changing the repository:
+
+```bash
+python scripts/checkpoint.py \
+  "Dry-run checkpoint validation." \
+  --commit "chore: validate checkpoint tooling" \
+  --dry-run
+```
+
 
 ## Docs
 
