@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -24,8 +24,8 @@ class Settings:
     backblaze_b2_endpoint: str
     backblaze_b2_region: str
     backblaze_b2_bucket: str
-    backblaze_b2_key_id_present: bool
-    backblaze_b2_application_key_present: bool
+    backblaze_b2_key_id: str = field(repr=False)
+    backblaze_b2_application_key: str = field(repr=False)
     origin_public_base_url: str
     origin_allowed_prefixes: tuple[str, ...]
     origin_rules_path: str
@@ -39,6 +39,14 @@ class Settings:
     quality_gate_min_width: int
     quality_gate_min_height: int
     quality_gate_max_bytes: int
+
+    @property
+    def backblaze_b2_key_id_present(self) -> bool:
+        return bool(self.backblaze_b2_key_id)
+
+    @property
+    def backblaze_b2_application_key_present(self) -> bool:
+        return bool(self.backblaze_b2_application_key)
 
     @property
     def b2_configured(self) -> bool:
@@ -72,8 +80,8 @@ def get_settings() -> Settings:
         backblaze_b2_endpoint=os.getenv("BACKBLAZE_B2_ENDPOINT", "").strip(),
         backblaze_b2_region=os.getenv("BACKBLAZE_B2_REGION", "").strip(),
         backblaze_b2_bucket=os.getenv("BACKBLAZE_B2_BUCKET", "").strip(),
-        backblaze_b2_key_id_present=_present("BACKBLAZE_B2_KEY_ID"),
-        backblaze_b2_application_key_present=_present("BACKBLAZE_B2_APPLICATION_KEY"),
+        backblaze_b2_key_id=os.getenv("BACKBLAZE_B2_KEY_ID", "").strip(),
+        backblaze_b2_application_key=os.getenv("BACKBLAZE_B2_APPLICATION_KEY", "").strip(),
         origin_public_base_url=os.getenv("ORIGIN_PUBLIC_BASE_URL", "http://localhost:8000").strip(),
         origin_allowed_prefixes=allowed_prefixes,
         origin_rules_path=os.getenv("ORIGIN_RULES_PATH", "./rules.json").strip(),

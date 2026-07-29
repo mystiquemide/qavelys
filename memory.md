@@ -65,6 +65,8 @@ memory.md
 ## Verification Log
 - 2026-07-29: Task 2 backend foundation test passed with `PYTHONPATH=backend PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest backend/tests/test_health.py -q`. Result: `1 passed in 0.36s`.
 - 2026-07-29: Task 2 `/health` curl passed against local FastAPI server. Result reported `b2.configured=true`, `genblaze.configured=true`, and `groq.configured=true` with secret-safe presence flags only.
+- 2026-07-29: Task 3 B2 adapter contract tests passed. The adapter supports `PUT`, `HEAD`, `GET`, SHA-256 verification, object metadata, and paginated prefix listing.
+- 2026-07-29: Task 3 live B2 check is blocked by configuration. The configured `s3.us-west-005.backblazeb2.com` endpoint does not resolve, and Backblaze rejects the configured key ID through both native and S3-compatible authentication. No live fixture was written.
 
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
@@ -83,8 +85,10 @@ memory.md
 - 2026-07-29: Step 5 boilerplate check corrected. User clarified not to use boilerplate because the project has a fresh private repo. Decision: no boilerplate import or reuse.
 - 2026-07-29: Step 6 recording tool check completed. Recordly and CapCut are missing in VPS environment. Backend build can proceed, recording path must be handled later.
 - 2026-07-29: Task 2 backend foundation completed. Added FastAPI app, config loader, secret-safe `/health`, requirements, and health test. Verified with pytest and curl.
+- 2026-07-29: Task 3 implementation checkpoint completed. Added the B2 S3-compatible storage adapter, metadata and hash support, adapter contract tests, and a live verification script. Live verification remains blocked until the B2 endpoint and application key are corrected.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
-- Get user approval on Phase 2 docs.
-- Task 3 next: build B2 storage adapter and verify against Backblaze B2 without leaking secrets.
+- Replace `BACKBLAZE_B2_ENDPOINT` and `BACKBLAZE_B2_REGION` with the exact values shown beside the bucket in Backblaze.
+- Create a new Backblaze application key scoped to `generative-s3-origin-demo` with list, read, and write file access, then update `BACKBLAZE_B2_KEY_ID` and `BACKBLAZE_B2_APPLICATION_KEY`.
+- Re-run the Task 3 live B2 check. Do not mark Task 3 complete until write, read, metadata, hash, and prefix listing all pass.
