@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import threading
 import time
@@ -24,6 +25,8 @@ from app.generation import (
 )
 from app.rules import RuleEngine, RuleMatch, normalize_asset_key
 from app.storage import B2StorageClient, ObjectInfo, StoredObject
+
+logger = logging.getLogger("generative_s3_origin")
 
 
 class NoMatchingRule(LookupError):
@@ -104,6 +107,7 @@ class OriginService:
         final_key = f"final/{key}"
         existing = self._load_existing(final_key, key)
         if existing is not None:
+            logger.info("origin_cache_hit key=%s run_id=%s", key, existing.run_id)
             return existing
 
         rule_match = self.rules.match(key)
@@ -113,8 +117,18 @@ class OriginService:
         with self._key_lock(key):
             existing = self._load_existing(final_key, key)
             if existing is not None:
+                logger.info(
+                    "origin_cache_hit_after_wait key=%s run_id=%s",
+                    key,
+                    existing.run_id,
+                )
                 return existing
             self._claim_generation_slot()
+            logger.info(
+                "origin_generation_start key=%s rule_id=%s",
+                key,
+                rule_match.rule.id,
+            )
             return self._generate_fixture(final_key, rule_match)
 
     def _load_existing(
@@ -155,6 +169,12 @@ class OriginService:
             generated = self.generator.generate(rule_match)
         except MediaGenerationError as exc:
             self._write_error_receipt(rule_match, exc)
+            logger.warning(
+                "origin_generation_failed key=%s run_id=%s error_type=%s",
+                rule_match.key,
+                exc.run_id,
+                exc.error_type,
+            )
             raise
 
         asset_sha256 = hashlib.sha256(generated.body).hexdigest()
@@ -197,6 +217,12 @@ class OriginService:
             generated.body,
             content_type=generated.content_type,
             metadata=metadata,
+        )
+        logger.info(
+            "origin_generation_complete key=%s run_id=%s rejects=%d",
+            rule_match.key,
+            generated.run_id,
+            len(generated.reject_keys),
         )
         return OriginResult(
             key=rule_match.key,
@@ -631,6 +657,11 @@ class OriginService:
             ):
                 self._generation_timestamps.popleft()
             if len(self._generation_timestamps) >= self.max_generations_per_minute:
+                logger.warning(
+                    "origin_generation_throttled active_window_count=%d limit=%d",
+                    len(self._generation_timestamps),
+                    self.max_generations_per_minute,
+                )
                 raise GenerationRateLimitExceeded(
                     "Generation rate limit exceeded; retry after the current window"
                 )

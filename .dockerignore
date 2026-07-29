@@ -1,0 +1,14 @@
+.env
+.env.*
+.git
+.github
+.pytest_cache
+.venv
+__pycache__
+docs
+frontend
+memory.md
+ops
+backend/requirements-dev.txt
+backend/scripts
+backend/tests

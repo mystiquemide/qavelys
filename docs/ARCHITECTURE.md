@@ -78,7 +78,6 @@ sources/{run_id}/input.json
 sources/{run_id}/rule.json
 final/{asset_key}
 rejects/{run_id}/{candidate_id}.{ext}
-manifests/{run_id}/manifest.json
 receipts/{run_id}.json
 receipts/by-key/{safe_asset_key}.json
 receipts/errors/{run_id}.json
@@ -214,16 +213,16 @@ Response headers for `/assets/{key}`:
 
 | Header | Values |
 |---|---|
-| `X-Origin-Cache` | `HIT`, `MISS-GENERATED`, `PENDING`, `ERROR` |
+| `X-Origin-Cache` | `HIT`, `MISS-GENERATED` |
 | `X-Origin-Run-Id` | run id |
-| `X-Origin-Receipt` | `/judge/{run_id}` |
+| `X-Origin-Receipt` | `/api/runs/{run_id}` |
 | `Cache-Control` | `no-store` during demo to avoid browser-cache confusion |
 
 ## 8. Idempotency and Concurrency
 
 - Normalize each requested key into one lock key.
 - Only one active generation run may exist per normalized key.
-- Concurrent duplicate requests return `PENDING` or wait for the active run, depending on implementation cost.
+- Concurrent duplicate requests wait for the active per-key generation, then return the stored B2 object as `HIT`.
 - `receipts/by-key/{safe_asset_key}.json` points to the latest finalized run.
 - Second request must hit B2 final object and must not start Genblaze.
 

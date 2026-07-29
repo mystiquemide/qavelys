@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -59,11 +60,12 @@ class MemoryStorage:
         return sorted(key for key in self.objects if key.startswith(prefix))
 
 
-def test_first_request_generates_and_second_request_hits_storage() -> None:
+def test_first_request_generates_and_second_request_hits_storage(caplog) -> None:
     storage = MemoryStorage()
     service = OriginService(storage, _rule_engine(), DeterministicImageGenerator())
     app.dependency_overrides[get_origin_service] = lambda: service
     client = TestClient(app)
+    caplog.set_level(logging.INFO, logger="generative_s3_origin")
 
     try:
         first = client.get("/assets/demo/task5.png")
@@ -82,6 +84,9 @@ def test_first_request_generates_and_second_request_hits_storage() -> None:
     assert first.headers["x-origin-receipt"].startswith("/api/runs/")
     assert second.headers["x-origin-receipt"] == first.headers["x-origin-receipt"]
     assert storage.objects["final/demo/task5.png"].info.metadata["origin-status"] == "final"
+    assert "origin_generation_start" in caplog.text
+    assert "origin_generation_complete" in caplog.text
+    assert "origin_cache_hit" in caplog.text
 
 
 def test_concurrent_duplicate_requests_generate_only_once() -> None:
