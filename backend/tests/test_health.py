@@ -27,6 +27,11 @@ def test_health_is_secret_safe_and_reports_dependencies() -> None:
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["referrer-policy"] == "no-referrer"
+    assert "default-src 'self'" in response.headers["content-security-policy"]
+    assert (
+        response.headers["strict-transport-security"]
+        == "max-age=31536000; includeSubDomains"
+    )
 
 
 def test_production_spa_serves_deep_links_and_injects_public_origin(

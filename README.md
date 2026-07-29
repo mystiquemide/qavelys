@@ -165,6 +165,7 @@ python scripts/checkpoint.py \
 | `/docs` | In-app Diátaxis portal |
 | `docs/DOCS_INFORMATION_ARCHITECTURE.md` | Portal taxonomy and evidence map |
 | `docs/CLOUDFLARE_DEPLOYMENT.md` | Worker and Container deployment runbook |
+| `docs/RAILWAY_DEPLOYMENT.md` | Railway Docker deployment runbook |
 | `docs/cli.md` | QA CLI command reference |
 | `docs/qa.md` | Standard, full, and production QA |
 | `docs/troubleshooting.md` | CLI and deployment troubleshooting |

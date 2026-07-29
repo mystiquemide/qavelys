@@ -38,6 +38,9 @@ docker build -t qavelys .
 docker run --rm --env-file .env.local -p 127.0.0.1:8000:8000 qavelys
 ```
 
+For the Railway production path, see `docs/RAILWAY_DEPLOYMENT.md`. The container
+uses Railway's `PORT` variable when present and defaults to `8000` locally.
+
 The image builds the frontend in a Node stage, copies only `frontend/dist`,
 and serves it from the same FastAPI origin. It runs as an unprivileged user
 and does not contain `.env.local`, tests, docs, scripts, source frontend files,
