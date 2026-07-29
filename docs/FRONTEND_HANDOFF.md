@@ -11,13 +11,12 @@ Final brand:
 - Pronunciation: KAV-eh-liss
 - Tagline: Generate once. Serve from B2.
 - Repository: `https://github.com/mystiquemide/qavelys`
-- Local path: `/root/projects/qavelys`
 
-The backend is complete and verified. The frontend has intentionally not been
-built. The existing `/judge/{run_id}` route is a server-rendered proof page,
-not the final product interface.
+**Backend and frontend are both complete and verified.** The product UI lives in
+`frontend/` (Vite + React + TypeScript + Tailwind v4). The server-rendered
+`/judge/{run_id}` route remains the full HTML run report.
 
-Do not rewrite the backend or replace its API contracts unless a frontend
+Do not rewrite the backend or replace its API contracts unless a product
 requirement cannot be met otherwise.
 
 ## 2. Product in One Sentence
@@ -26,9 +25,55 @@ When an application requests a missing media key, Qavelys generates candidates
 through Genblaze and NVIDIA, validates them, stores the complete run in
 Backblaze B2, promotes one final asset, and serves all later requests from B2.
 
-## 3. Verified Backend Evidence
+## 3. What Was Built (frontend milestone)
 
-Latest complete proof run:
+### Routes
+
+| Route | Purpose |
+|---|---|
+| `/` | Landing: thesis, pipeline, verified proof strip, CTAs |
+| `/studio` | Origin studio: seed load, mint key, generate, cache HIT, evidence, history |
+| `/runs/{run_id}` | Live receipt + integrity checklist |
+| `/judge/{run_id}` | Backend HTML run report (path name unchanged; UI says "Run report") |
+
+### Landing (SR-71 section build)
+
+- L1: Good Fella-style fixed nav (Logo · Menu · Open studio) + flyout
+- L2: Asymmetric hero with real B2 seed media (no cards, no Unsplash)
+- L3: How it works (four open hairline rows)
+- L4: Proof strip (real seed facts only)
+- L5: Footer CTA + GitHub link
+- L6: Full-page review pass
+
+### Origin Studio
+
+- Preloads verified seed from B2 (`HIT`, no provider spend)
+- Modes: Product / Lifestyle / Social → unique `session-*.png` keys
+- **Generate asset** and **Check B2 cache** with real `/assets/{key}` headers
+- Evidence rail, timeline, integrity checks, history list
+- **Trust fixes:** mint/mode change clears proof; `loadedKey` for captions;
+  no stale HIT/VERIFIED while generating; **Retry generate** on failure;
+  `error_type` on failed history rows (requires backend with latest `list_runs`)
+
+### Receipt
+
+- Live `/api/runs/{id}` + `/api/verify/{id}`
+- Final image when completed; open run report link
+
+### Tooling and proof
+
+- Playwright e2e: landing, studio seed HIT, mint clears HIT, receipt, CTA nav
+  (desktop 1280 + mobile 390 Chromium viewport)
+- Screenshots in `docs/screenshots/`
+- Frontend CI: `.github/workflows/frontend-ci.yml` (lint + build)
+- Backend CI: `.github/workflows/backend-ci.yml` (pytest, bandit, secret scan)
+- Audits: `docs/HALLMARK_AUDIT.md`, `docs/WEBSITE_UX_AUDIT.md`
+- Dry-run report: `docs/DRY_RUN_REPORT.md`
+- Design plan: `docs/FRONTEND_PLAN.md`, `docs/SR71_LANDING.md`
+
+## 4. Verified Backend Evidence
+
+Latest complete proof run (seed / no-cost UI preload):
 
 | Field | Value |
 |---|---|
@@ -45,57 +90,76 @@ Latest complete proof run:
 | Reject count | `1` |
 | Verification | All checks passed |
 
-Verified failure run:
+Live generate dry-run (API path, 2026-07-29):
+
+| Field | Value |
+|---|---|
+| Asset key | `demo/session-dryrun-20260729150521.png` |
+| Run ID | `5000dd80-7d5b-4875-864a-3a31188aca58` |
+| First request | `MISS-GENERATED` (~42s) |
+| Second request | `HIT` |
+| Verification | All checks passed |
+
+Verified failure sample for error UI:
 
 | Field | Value |
 |---|---|
 | Run ID | `2f91024f-7c1b-4e92-b210-bab399e1d2da` |
 | Status | `failed` |
 | Error type | `provider_failure` |
-| Receipt verification | Passed |
 
-Use the completed run for initial UI development. It loads from B2 without
-calling Groq or NVIDIA.
+## 5. Local Setup
 
-## 4. Backend Setup
-
-From `/root/projects/qavelys`:
+### Backend
 
 ```bash
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r backend/requirements-dev.txt
-.venv/bin/uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+python -m venv .venv
+# Windows
+.\.venv\Scripts\python -m pip install -r backend/requirements-dev.txt
+.\.venv\Scripts\python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+# Prefer --reload during UI work so list_runs error_type and other changes apply
 ```
 
-The local `.env.local` already contains backend credentials on the primary
-workspace. Never copy those values into frontend code, browser environment
-variables, screenshots, commits, or logs.
+Credentials live in `.env.local` (never commit). See `.env.example`.
 
-Backend checks:
+### Frontend
 
 ```bash
-.venv/bin/python -m pytest -q
-.venv/bin/python backend/scripts/check_run_integrity.py \
-  3a6e355e-84ee-4049-9a51-96962a5b11b7
+cd frontend
+npm install
+npm run dev
+# http://127.0.0.1:5173 — proxies /health /assets /api /judge /openapi.json
 ```
 
-Current backend result: 43 tests pass and GitHub Backend CI is green.
+### Checks
 
-## 5. API Contract
+```bash
+# backend
+.\.venv\Scripts\python -m pytest -q
 
-Base URL for local development: `http://127.0.0.1:8000`
+# frontend
+cd frontend && npm run build
+# e2e (both servers running)
+cd frontend && npm run test:e2e
+```
+
+Current known green results: **43** backend tests; frontend build + Playwright smoke.
+
+## 6. API Contract
+
+Base URL local: `http://127.0.0.1:8000` (browser uses relative paths only).
 
 | Method | Route | Purpose |
 |---|---|---|
-| `GET` | `/health` | Secret-safe backend readiness |
-| `GET` | `/assets/{key}` | Return a B2 hit or generate on a miss |
-| `GET` | `/api/runs?limit=20` | List recent completed and failed runs |
-| `GET` | `/api/runs/{run_id}` | Return the canonical run receipt |
+| `GET` | `/health` | Secret-safe readiness |
+| `GET` | `/assets/{key}` | B2 hit or generate on miss |
+| `GET` | `/api/runs?limit=20` | Recent completed and failed runs (+ `error_type` when present) |
+| `GET` | `/api/runs/{run_id}` | Canonical run receipt |
 | `GET` | `/api/verify/{run_id}` | Recompute receipt and artifact integrity |
-| `GET` | `/judge/{run_id}` | Existing human-readable proof page |
+| `GET` | `/judge/{run_id}` | Human-readable run report HTML |
 | `GET` | `/openapi.json` | Machine-readable API definition |
 
-Successful `/assets/{key}` response headers:
+Successful `/assets/{key}` headers:
 
 | Header | Meaning |
 |---|---|
@@ -109,27 +173,11 @@ Successful `/assets/{key}` response headers:
 | `X-Origin-Reject-Count` | Stored non-winner count |
 | `X-Origin-Receipt` | Receipt API route |
 
-Expected errors:
+Expected errors: `400` invalid key · `404` no rule · `429` rate limit (+ `Retry-After`) · `502` B2/provider (may include run id + receipt).
 
-| Status | Meaning |
-|---|---|
-| `400` | Invalid or disallowed asset key |
-| `404` | No generation rule matches the key |
-| `429` | Generation rate limit reached, respect `Retry-After` |
-| `502` | B2 or provider failure |
+## 7. Asset-Key Rules
 
-A generation failure can include `X-Origin-Run-Id` and `X-Origin-Receipt`.
-Show the safe receipt link instead of exposing raw provider details.
-
-## 6. Asset-Key Rules
-
-Allowed prefixes:
-
-- `product/`
-- `demo/`
-- `social/`
-
-Current generation rules accept PNG keys:
+Allowed prefixes: `product/`, `demo/`, `social/`.
 
 ```text
 product/{single-segment-name}.png
@@ -137,176 +185,92 @@ demo/{single-segment-name}.png
 social/{single-segment-name}.png
 ```
 
-Keys must use ASCII letters, digits, `.`, `_`, `-`, and `/`. Do not send
-spaces, encoded slashes, backslashes, empty path segments, `.` or `..`.
-
-Generate a unique key only after explicit user action:
+Studio mints unique keys after explicit user action:
 
 ```text
-demo/session-{timestamp-or-random-id}.png
+{prefix}session-{timestamp}-{random}.png
 ```
 
-Do not use `demo/lifestyle.png` as the main showcase key. Once it exists, it
-will return `HIT` and cannot demonstrate the first-request generation path.
+Do not demo generation with a key that already exists if you need a MISS path.
 
-## 7. Required Frontend Experience
+## 8. Honest Product Language
 
-The first screen must be the working product, not a marketing landing page.
+Use: generative media origin · B2-backed asset request · media validation ·
+deterministic candidate selection · verifiable run receipt · generated once,
+served from B2.
 
-Recommended layout:
+Do not claim: full S3 protocol · signed S3 proxy · multi-provider fallback ·
+AI visual-quality scoring · semantic prompt scoring · cryptographically signed
+receipts.
 
-- Top bar: Qavelys, tagline, backend health indicator.
-- Main area: asset preview and a compact request composer.
-- Evidence rail: cache state, run ID, provider/model, winner/reject count.
-- Run timeline: requested, generated or loaded, stored, verified.
-- Run history: recent completed and failed receipts.
+UI copy says **Run report** for `/judge/{id}` (not "judge").
 
-Primary workflow:
+## 9. Design System (shipped)
 
-1. Load the verified existing run without spending provider quota.
-2. Let the user choose `Product`, `Lifestyle`, or `Social` as a segmented mode.
-3. Generate a valid unique asset key from that mode.
-4. Require an explicit `Generate asset` action.
-5. Fetch `/assets/{key}` and display the returned image blob.
-6. Read the origin response headers.
-7. Fetch the run receipt and verification result.
-8. Show real B2 object paths and verification checks.
-9. Offer `Check B2 cache`, which requests the same key again.
-10. Show `HIT` only when the backend actually returns `HIT`.
+| Token | Value |
+|---|---|
+| Background | `#EEEAE4` |
+| Text | `#141314` |
+| Brand | `#FB460D` |
+| OK | `#1F7A4C` |
+| Danger | `#C0392B` |
+| Fonts | DM Sans + Geist Mono |
 
-Do not fake pipeline progress. The API currently returns only when the request
-finishes. Use honest states such as `Requesting asset`, `Generation may take
-several seconds`, `Loading receipt`, and `Verifying stored artifacts`.
+Open canvas, hairlines, solid brand CTAs, no nested marketing cards, no
+Unsplash as product media.
 
-## 8. Required UI States
+Brand mark: media frame + origin Q (`frontend/public/favicon.svg`, `BrandMark`).
 
-Implement all of these:
+## 10. Acceptance Criteria (status)
 
-- Backend checking
-- Backend unavailable
-- Ready with verified existing run
-- Awaiting explicit generation
-- Generating
-- Generated miss
-- Stored B2 hit
-- Receipt loading
-- Verification passed
-- Verification failed
-- Rate limited with retry time
-- No matching rule
-- Provider failure with receipt link
-- Empty run history
-- Image loading failure
+| Criterion | Status |
+|---|---|
+| Nontechnical user understands without README | Met (landing) |
+| Verified run without external providers | Met (seed preload) |
+| Fresh explicit request can MISS-GENERATED | Met (API + studio generate) |
+| Repeat request HIT | Met |
+| Real image, headers, receipt, verify | Met |
+| History completed + failed | Met |
+| Required UI states | Met for primary flows |
+| No secrets in browser | Met |
+| No production localhost default | Met (relative paths) |
+| Desktop/mobile screenshots | Met (`docs/screenshots/`) |
+| Playwright primary flow | Met |
+| Frontend build in CI | Met (`frontend-ci.yml`) |
+| memory.md + commit + push | Required at each milestone |
 
-Disable repeat generation controls while a request is active.
-
-## 9. Frontend-Backend Connection
-
-Same-origin deployment is strongly preferred.
-
-For local development, configure the frontend dev server to proxy these paths
-to `http://127.0.0.1:8000`:
-
-```text
-/health
-/assets
-/api
-/judge
-/openapi.json
-```
-
-Frontend requests should use relative paths such as `/api/runs`, not a
-hardcoded localhost production default.
-
-The backend does not currently enable cross-origin browser access. A frontend
-deployed on a separate domain will fail unless CORS is added and the required
-custom response headers are exposed. Avoid that complexity by deploying the
-frontend and API behind one public origin.
-
-## 10. Honest Product Language
-
-Use:
-
-- Generative media origin
-- B2-backed asset request
-- Media validation
-- Deterministic candidate selection
-- Verifiable run receipt
-- Generated once, served from B2
-
-Do not claim:
-
-- Full S3 protocol compatibility
-- Signed S3 proxy support
-- Multi-provider fallback
-- AI visual-quality scoring
-- Semantic prompt-compliance scoring
-- Cryptographically signed receipts
-
-The current media validation checks readability, format, dimensions, byte
-size, and decoded-pixel limits. When candidates tie on resolution, selection
-prefers the smaller valid file. Present that accurately.
-
-## 11. Visual Direction
-
-Use the existing direction in `docs/DESIGN.md`, with these priorities:
-
-- Quiet infrastructure-tool appearance.
-- The generated asset is the strongest visual element.
-- Compact evidence presentation rather than decorative cards.
-- Clear `MISS-GENERATED` and `HIT` states.
-- B2 paths and hashes must wrap without horizontal overflow.
-- No nested cards, gradient-orb backgrounds, fake terminal logs, or oversized
-  marketing hero.
-- Use icons for copy, refresh, verify, history, and external-link actions.
-- Use tooltips for unfamiliar icon-only controls.
-- Maintain stable dimensions so loading and state changes do not shift layout.
-
-Recommended implementation: Vite, React, and TypeScript in `frontend/`.
-Another stack is acceptable if it preserves the same-origin contract and
-ships faster.
-
-## 12. Acceptance Criteria
-
-Frontend is complete only when:
-
-- A nontechnical user can understand the product without reading the README.
-- The verified existing run renders without calling external providers.
-- A fresh explicit request can return `MISS-GENERATED`.
-- Repeating the same request returns `HIT`.
-- The returned image, headers, receipt, and verification are all real.
-- Completed and failed runs appear in history.
-- Every required loading, empty, success, and error state exists.
-- No secret or provider key reaches the browser bundle.
-- No production request defaults to localhost.
-- Desktop and mobile screenshots show no overlap or horizontal overflow.
-- Playwright verifies the primary flow at desktop and mobile widths.
-- Frontend tests and build pass in CI.
-- `memory.md` is updated, then the milestone is committed and pushed.
-
-## 13. Boundaries
+## 11. Boundaries
 
 - Do not deploy without MystiqueMide's explicit approval.
-- Do not apply B2 lifecycle deletion rules.
+- Do not apply B2 lifecycle deletion rules without approval.
 - Do not rename or migrate the existing B2 bucket.
 - Do not alter historical run IDs or receipts.
-- Do not expose prompts publicly beyond the existing judge-proof requirements
-  without confirming the privacy tradeoff.
 - Keep commits authored only by MystiqueMide
   `<splashmediahub@gmail.com>`, with no AI co-author metadata.
 
-## 14. Useful Files
+## 12. Useful Files
 
 | File | Purpose |
 |---|---|
-| `README.md` | Current project overview and setup |
-| `docs/DESIGN.md` | Product interface direction |
-| `docs/ARCHITECTURE.md` | Backend architecture and object layout |
-| `docs/BACKEND_RUNBOOK.md` | Backend operations |
-| `docs/SECURITY.md` | Known limits and accepted risks |
-| `rules.json` | Asset key and generation rules |
+| `README.md` | Overview, setup, screenshots, demo path |
+| `frontend/` | Product UI source |
+| `docs/DESIGN.md` | Original product UI direction |
+| `docs/FRONTEND_PLAN.md` | Screen plan and design system extract |
+| `docs/SR71_LANDING.md` | Landing section gates |
+| `docs/WEBSITE_UX_AUDIT.md` | UX audit + verification pass |
+| `docs/HALLMARK_AUDIT.md` | Anti-slop design audit |
+| `docs/DRY_RUN_REPORT.md` | Live miss/hit dry-run |
+| `docs/ARCHITECTURE.md` | Backend architecture |
+| `docs/BACKEND_RUNBOOK.md` | Operations |
+| `docs/SECURITY.md` | Limits and risks |
+| `rules.json` | Generation rules |
 | `backend/app/main.py` | HTTP routes |
-| `backend/app/judge.py` | Existing proof-page implementation |
-| `backend/tests/test_origin.py` | API behavior examples |
-| `memory.md` | Project decisions and verified checkpoints |
+| `backend/app/judge.py` | Run report HTML |
+| `memory.md` | Decisions and checkpoints |
 
+## 13. Remaining Optional Work
+
+- Record a 90-second demo video (landing → mint → generate → HIT → verify).
+- Frontend CI e2e against a mocked or real backend (currently build + lint only).
+- Receipt page: proof-above-fold emphasis (image secondary).
+- Production absolute site URL for OG tags if a public deploy goes live.

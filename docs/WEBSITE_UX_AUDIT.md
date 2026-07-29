@@ -11,6 +11,67 @@ re-tests from scratch and finds a different set of blockers.
 
 ---
 
+# Verification Pass · 2026-07-29 (third pass)
+
+Re-tested every finding after the fix commit `c229455`.
+
+## Verified fixed
+
+| # | Finding | Evidence |
+|---|---|---|
+| C1 | Frontend uncommitted | `git ls-files frontend` → **44 files**. Working tree clean. |
+| C2 | False `HIT`/`VERIFIED` on mint | Live: chips → `READY TO GENERATE`, image cleared, timeline reset to 4 unchecked, evidence rail → "Key minted. Not requested yet." No stale run ID or hash in DOM. |
+| C2b | Caption mislabelled image | `loadedKey` state added; caption reads `Loaded: <key>` and warns when it differs from the pending key. |
+| C5 | No README screenshots | 3 embedded, 8 committed under `docs/screenshots/`. All paths resolve. |
+| C5b | `pytest` command failed | **43 passed** in 2.04s — matches the `SECURITY.md` claim exactly. |
+| H4 | `'Not verified'` during load | `'Verifying…'` state added (`Studio.tsx:414`) plus a neutral `Verifying` chip. |
+| H5 | No retry on failure | `canRetry` state + "Retry generate" control (`Studio.tsx:587`). |
+| H8 | No OG tags | 7 present: `og:title/description/type/image`, `twitter:card/title/description`. |
+| H9 | No repo link | GitHub link in the landing footer. |
+| H10 | No `aria-live` | Added to the studio status message (`Studio.tsx:442`). |
+| — | `BrandMark` double-announce | Brand link now reads "Qavelys", not "QavelysQavelys". |
+| — | No frontend tests | **Playwright suite added: 12/12 pass** (6 desktop + 6 mobile), including a regression test named "mint new key clears stale HIT proof". |
+| — | Build health | Clean. 274 KB JS / **84.74 KB gzip**. |
+
+The regression test for C2 is the right call — that bug could silently return.
+
+## Not yet verifiable
+
+**H6 — `error_type` on failed history rows.** The code is correct on both sides
+(`origin.py:297` appends it; `HistoryPanel.tsx:83` renders it), but the running
+API does not return the field:
+
+```
+keys returned: run_id, asset_key, status, timestamp, provider, model,
+               receipt_key, receipt_sha256      ← no error_type
+```
+
+Cause is a **stale process**, not a defect: uvicorn started `14:38:40`,
+`origin.py` was modified `15:31:47`, and the server runs without `--reload`.
+Restart the backend and re-check — failed rows should then read
+`FAILED · provider_failure`. Until then the History panel still shows bare red
+`FAILED` badges to a judge.
+
+## Remaining gaps (new, minor)
+
+1. **`og:image` is `/logo.svg`.** X, Facebook, LinkedIn, and Slack do not render
+   SVG OG images, so the card will show no image despite the tags being present.
+   Point it at a PNG — `docs/screenshots/landing-desktop.png` already exists.
+   `og:url` is also absent.
+2. **CI is still backend-only.** `.github/workflows/` contains only
+   `backend-ci.yml`; no workflow runs the frontend build, `oxlint`, or the new
+   Playwright suite. The tests exist but nothing enforces them.
+
+## Revised assessment
+
+Both submission blockers are cleared. **Functional MVP → 9**, **UX & Design
+→ 8**, **Presentation → 8**; average moves **7.5 → ~8.0**.
+
+**Verdict: Submit.** Restart the backend so `error_type` reaches the history
+panel, and swap `og:image` to a PNG. Neither gates submission.
+
+---
+
 # Executive Summary
 
 **Overall Assessment:** Strong
