@@ -4,6 +4,7 @@ import { Link, NavLink } from '../lib/router'
 import { usePathname } from '../lib/router-state'
 import { BrandMark } from './BrandMark'
 import { HealthPill } from './HealthPill'
+import { SiteFooter } from './SiteFooter'
 
 type Props = {
   health: HealthState
@@ -15,7 +16,7 @@ type Props = {
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   [
-    'text-sm font-medium transition-colors duration-200',
+    'inline-flex min-h-11 items-center text-sm font-medium transition-colors duration-200',
     isActive ? 'text-fg' : 'text-fg-muted hover:text-fg',
   ].join(' ')
 
@@ -36,6 +37,12 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-fg">
+      <a
+        href="#main-content"
+        className="fixed left-4 top-3 z-[100] -translate-y-20 bg-fg px-4 py-2 text-sm font-semibold text-bg transition-transform focus:translate-y-0"
+      >
+        Skip to main content
+      </a>
       <header className={isLanding ? '' : 'border-b border-border'}>
         <div
           className={[
@@ -45,7 +52,10 @@ export function AppShell({
           ].join(' ')}
         >
           <div className="flex min-w-0 items-center gap-8 sm:gap-10">
-            <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2.5">
+            <Link
+              to="/"
+              className="flex min-h-11 min-w-0 shrink-0 items-center gap-2.5"
+            >
               <BrandMark
                 className="size-7 shrink-0 text-brand sm:size-8"
                 decorative
@@ -55,7 +65,10 @@ export function AppShell({
                   Qavelys
                 </span>
                 {!isLanding && (
-                  <span className="hidden text-xs text-fg-muted sm:block">
+                  <span
+                    className="hidden text-xs text-fg-muted sm:block"
+                    aria-hidden
+                  >
                     Generate once. Serve from B2.
                   </span>
                 )}
@@ -110,6 +123,8 @@ export function AppShell({
       </header>
 
       <main
+        id="main-content"
+        tabIndex={-1}
         className={[
           'mx-auto w-full max-w-[1600px] flex-1',
           'px-4 sm:px-6 lg:px-10',
@@ -118,6 +133,7 @@ export function AppShell({
       >
         {children}
       </main>
+      {!isLanding && <SiteFooter />}
     </div>
   )
 }

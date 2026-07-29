@@ -35,7 +35,7 @@ type Props = LinkProps | AnchorProps | ButtonProps
 
 // Good Fella CTAs: solid fill, no heavy radius (open product chrome)
 const baseClass =
-  'group inline-flex items-center justify-center gap-2 bg-brand px-5 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:cursor-not-allowed disabled:opacity-50'
+  'group inline-flex min-h-11 items-center justify-center gap-2 bg-brand px-5 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:cursor-not-allowed disabled:opacity-50'
 
 function Arrow() {
   return (

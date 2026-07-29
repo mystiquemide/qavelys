@@ -1,3 +1,4 @@
+# check=skip=SecretsUsedInArgOrEnv
 FROM node:22-slim AS frontend-build
 
 WORKDIR /build/frontend

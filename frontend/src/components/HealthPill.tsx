@@ -25,7 +25,7 @@ export function HealthPill({ health, onRetry }: Props) {
       <button
         type="button"
         onClick={onRetry}
-        className="inline-flex items-center gap-2 text-xs font-medium text-danger transition-colors duration-200 hover:text-fg"
+        className="inline-flex min-h-11 items-center gap-2 text-xs font-medium text-danger transition-colors duration-200 hover:text-fg"
         title={health.error}
       >
         <span className="size-1.5 shrink-0 bg-danger" aria-hidden />
@@ -60,7 +60,7 @@ export function HealthPill({ health, onRetry }: Props) {
         ].join(' ')}
         aria-hidden
       />
-      {ready ? 'Online' : 'Backend up'}
+      {ready ? 'Online' : 'Setup needed'}
     </span>
   )
 }

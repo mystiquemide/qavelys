@@ -17,13 +17,23 @@ type Props = {
 export function Landing({ health, onRetryHealth }: Props) {
   return (
     <div className="min-h-screen bg-bg text-fg" data-testid="landing-page">
+      <a
+        href="#main-content"
+        className="fixed left-4 top-3 z-[100] -translate-y-20 bg-fg px-4 py-2 text-sm font-semibold text-bg transition-transform focus:translate-y-0"
+      >
+        Skip to main content
+      </a>
       <LandingHeader health={health} onRetryHealth={onRetryHealth} />
-      <main className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-10">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-10"
+      >
         <LandingHero health={health} />
         <LandingHowItWorks />
         <LandingProofStrip />
-        <LandingFooterCta />
       </main>
+      <LandingFooterCta />
     </div>
   )
 }

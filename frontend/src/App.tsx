@@ -1,8 +1,9 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useHealth } from './hooks/useHealth'
 import { Router } from './lib/router'
 import { usePathname } from './lib/router-state'
 import { Landing } from './pages/Landing'
+import { NotFound } from './pages/NotFound'
 import { Receipt } from './pages/Receipt'
 import { Studio } from './pages/Studio'
 
@@ -23,6 +24,20 @@ function AppRoutes() {
   const { refresh, ...healthState } = health
   const path = usePathname()
   const runMatch = /^\/runs\/([^/]+)$/.exec(path)
+
+  useEffect(() => {
+    const pageName =
+      path === '/'
+        ? 'Generate once. Serve from B2.'
+        : path === '/studio'
+          ? 'Origin Studio'
+          : path === '/docs' || path.startsWith('/docs/')
+            ? 'Documentation'
+            : runMatch
+              ? 'Run Receipt'
+              : 'Page not found'
+    document.title = `Qavelys · ${pageName}`
+  }, [path, runMatch])
 
   if (path === '/docs' || path.startsWith('/docs/')) {
     return (
@@ -51,5 +66,8 @@ function AppRoutes() {
       />
     )
   }
-  return <Landing health={healthState} onRetryHealth={refresh} />
+  if (path === '/') {
+    return <Landing health={healthState} onRetryHealth={refresh} />
+  }
+  return <NotFound health={healthState} onRetryHealth={refresh} />
 }

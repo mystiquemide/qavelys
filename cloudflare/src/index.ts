@@ -88,7 +88,9 @@ export class QavelysContainer extends Container {
 
 export function isContainerRoute(pathname: string): boolean {
   return API_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(prefix),
+    (prefix) =>
+      pathname === prefix.replace(/\/$/, '') ||
+      (prefix.endsWith('/') && pathname.startsWith(prefix)),
   )
 }
 

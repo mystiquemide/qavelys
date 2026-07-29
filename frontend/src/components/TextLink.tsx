@@ -13,7 +13,7 @@ type Props = {
  */
 export function TextLink({ children, className, to, href }: Props) {
   const classes = [
-    'group relative inline-block w-fit cursor-pointer text-sm font-medium text-fg outline-none',
+    'group relative inline-flex min-h-11 w-fit cursor-pointer items-center text-sm font-medium text-fg outline-none',
     'focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
     className,
   ]

@@ -76,6 +76,9 @@ export function Docs({ health, onRetryHealth }: Props) {
               aria-hidden
             />
             <input
+              name="documentation-search"
+              aria-label="Search documentation"
+              autoComplete="off"
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -106,7 +109,7 @@ export function Docs({ health, onRetryHealth }: Props) {
                           to={href}
                           aria-current={active ? 'page' : undefined}
                           className={[
-                            'border-l py-1.5 pl-3 text-sm transition-colors',
+                            'flex min-h-11 items-center border-l py-1.5 pl-3 text-sm transition-colors',
                             active
                               ? 'border-brand font-medium text-fg'
                               : 'border-border text-fg-muted hover:border-fg-muted hover:text-fg',
@@ -178,7 +181,7 @@ export function Docs({ health, onRetryHealth }: Props) {
                 </Markdown>
               </div>
 
-              <footer className="mt-12 border-t border-border pt-6">
+              <div className="mt-12 border-t border-border pt-6">
                 <p className="text-xs text-fg-muted">
                   Last updated: {current.updated}
                 </p>
@@ -214,7 +217,7 @@ export function Docs({ health, onRetryHealth }: Props) {
                     </Link>
                   )}
                 </div>
-              </footer>
+              </div>
             </>
           ) : (
             <div>

@@ -38,7 +38,7 @@ export function HistoryPanel({
           <button
             type="button"
             onClick={onRefresh}
-            className="text-sm font-medium text-fg-muted transition-colors hover:text-fg"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-fg-muted transition-colors hover:text-fg"
           >
             Refresh
           </button>
@@ -46,7 +46,9 @@ export function HistoryPanel({
       </div>
 
       {loading && (
-        <p className="text-sm text-fg-muted">Loading run history…</p>
+        <p className="text-sm text-fg-muted" role="status">
+          Loading run history…
+        </p>
       )}
       {error && <p className="text-sm text-danger">{error}</p>}
       {!loading && !error && runs.length === 0 && (
@@ -90,14 +92,14 @@ export function HistoryPanel({
                 <button
                   type="button"
                   onClick={() => onSelect(run)}
-                  className="font-medium text-brand hover:text-brand-soft"
+                  className="inline-flex min-h-11 min-w-11 items-center font-medium text-brand hover:text-brand-soft"
                 >
                   Load
                 </button>
               )}
               <Link
                 to={`/runs/${run.run_id}`}
-                className="font-medium text-fg-muted hover:text-fg"
+                className="inline-flex min-h-11 items-center font-medium text-fg-muted hover:text-fg"
               >
                 Receipt
               </Link>

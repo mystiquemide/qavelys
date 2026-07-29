@@ -205,7 +205,7 @@ export function Studio({ health, onRetryHealth }: Props) {
         await applyAssetResult(
           VERIFIED_PROOF.assetKey,
           asset,
-          'Verified seed loaded. Mint a new key to generate, or check cache on this key.',
+          'Verified seed loaded. Create a new key to generate, or check this key in B2.',
         )
         setMode('lifestyle')
       } catch (err) {
@@ -234,7 +234,9 @@ export function Studio({ health, onRetryHealth }: Props) {
     clearProof()
     setAssetKey(mintAssetKey(next))
     setPhase('awaiting-generate')
-    setMessage('New unique key ready. Nothing loaded for this key yet. Press Generate asset.')
+    setMessage(
+      'New unique key ready. Nothing is stored for it yet. Select Generate asset.',
+    )
   }
 
   const onMintKey = () => {
@@ -242,7 +244,9 @@ export function Studio({ health, onRetryHealth }: Props) {
     clearProof()
     setAssetKey(mintAssetKey(mode))
     setPhase('awaiting-generate')
-    setMessage('New unique key ready. Nothing loaded for this key yet. Press Generate asset.')
+    setMessage(
+      'New unique key ready. Nothing is stored for it yet. Select Generate asset.',
+    )
   }
 
   const onGenerationTokenChange = (value: string) => {
@@ -573,7 +577,7 @@ export function Studio({ health, onRetryHealth }: Props) {
                     disabled={busy}
                     onClick={() => onModeChange(opt.id)}
                     className={[
-                      'border px-3 py-2 text-sm font-medium transition-colors',
+                      'min-h-11 border px-3 py-2 text-sm font-medium transition-colors',
                       mode === opt.id
                         ? 'border-brand bg-brand text-white'
                         : 'border-border text-fg hover:border-fg/30',
@@ -596,9 +600,9 @@ export function Studio({ health, onRetryHealth }: Props) {
                   disabled={busy}
                   onClick={onMintKey}
                   data-testid="mint-key-btn"
-                  className="text-xs font-medium text-brand hover:text-brand-soft disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center text-xs font-medium text-brand hover:text-brand-soft disabled:opacity-50"
                 >
-                  Mint new key
+                  Create new key
                 </button>
               </div>
               <p
@@ -619,21 +623,26 @@ export function Studio({ health, onRetryHealth }: Props) {
                 </label>
                 <input
                   id="generation-access-code"
+                  name="generation-access-code"
                   type="password"
                   value={generationToken}
                   onChange={(event) =>
                     onGenerationTokenChange(event.target.value)
                   }
-                  autoComplete="off"
+                  autoComplete="current-password"
                   placeholder={
                     authConfigured
                       ? 'Access code'
                       : 'Server access is not configured'
                   }
                   disabled={busy || !authConfigured}
-                  className="mt-2 w-full border border-border bg-bg-muted px-3 py-2 font-mono text-xs text-fg outline-none transition-colors placeholder:text-fg-muted focus:border-brand disabled:opacity-50"
+                  className="mt-2 min-h-11 w-full border border-border bg-bg-muted px-3 py-2 font-mono text-xs text-fg outline-none transition-colors placeholder:text-fg-muted focus:border-brand disabled:opacity-50"
                   data-testid="generation-access-code"
                 />
+                <p className="mt-2 text-xs text-fg-muted">
+                  Generation uses provider quota. The access code stays in this
+                  browser tab.
+                </p>
               </div>
             )}
 
@@ -655,7 +664,7 @@ export function Studio({ health, onRetryHealth }: Props) {
                   loadedKey !== assetKey
                 }
                 onClick={onCheckCache}
-                className="border border-border px-5 py-3 text-sm font-semibold text-fg transition-colors hover:border-fg/40 disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-11 border border-border px-5 py-3 text-sm font-semibold text-fg transition-colors hover:border-fg/40 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {phase === 'checking-cache' ? 'Checking…' : 'Check B2 cache'}
               </button>
@@ -676,13 +685,13 @@ export function Studio({ health, onRetryHealth }: Props) {
               <div className="flex flex-wrap gap-4 text-sm">
                 <Link
                   to={`/runs/${headers?.runId ?? receipt?.run_id}`}
-                  className="font-medium text-brand hover:text-brand-soft"
+                  className="inline-flex min-h-11 items-center font-medium text-brand hover:text-brand-soft"
                 >
                   Open receipt
                 </Link>
                 <a
                   href={`/judge/${headers?.runId ?? receipt?.run_id}`}
-                  className="font-medium text-fg-muted hover:text-fg"
+                  className="inline-flex min-h-11 items-center font-medium text-fg-muted hover:text-fg"
                 >
                   Open run report
                 </a>

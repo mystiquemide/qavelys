@@ -16,45 +16,52 @@ import { VERIFIED_PROOF } from '../config/proof'
  */
 export function LandingFooterCta() {
   return (
-    <section
-      className="border-t border-border py-16 pb-24 lg:py-24 lg:pb-32"
-      aria-labelledby="footer-cta"
-    >
-      <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
-        <div className="max-w-xl">
-          <h2
-            id="footer-cta"
-            className="text-3xl font-medium tracking-tight text-fg sm:text-4xl"
-          >
-            Ready to run a key.
-          </h2>
-          <p className="mt-3 text-base leading-relaxed text-fg-muted">
-            Pick Product, Lifestyle, or Social. Mint a unique key. Generate
-            once. Check B2 cache. Keep the receipt.
-          </p>
+    <footer className="border-t border-border" aria-label="Site footer">
+      <section
+        className="mx-auto w-full max-w-[1600px] px-4 py-16 sm:px-6 lg:px-10 lg:py-24"
+        aria-labelledby="footer-cta"
+      >
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
+          <div className="max-w-xl">
+            <h2
+              id="footer-cta"
+              className="text-3xl font-medium tracking-tight text-fg sm:text-4xl"
+            >
+              Ready to test the origin?
+            </h2>
+            <p className="mt-3 text-base leading-relaxed text-fg-muted">
+              Choose a media type, create a unique key, generate once, and
+              confirm that the next request is a B2 hit.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+            <PrimaryButton to="/studio" data-testid="cta-open-studio">
+              Open origin studio
+            </PrimaryButton>
+            <TextLink href={`/judge/${VERIFIED_PROOF.runId}`}>
+              Open run report
+            </TextLink>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-          <PrimaryButton to="/studio" data-testid="cta-open-studio">
-            Open origin studio
-          </PrimaryButton>
-          <TextLink href={`/judge/${VERIFIED_PROOF.runId}`}>
-            Open run report
-          </TextLink>
+        <div className="mt-12 flex flex-col gap-3 border-t border-border pt-6 text-xs text-fg-muted sm:flex-row sm:items-center sm:justify-between">
+          <p>© 2026 Qavelys. Generate once. Serve from B2.</p>
+          <nav className="flex flex-wrap items-center gap-x-5" aria-label="Footer">
+            <TextLink to="/docs">Documentation</TextLink>
+            <TextLink to="/docs/security">Security</TextLink>
+            <TextLink href="/api/docs">API explorer</TextLink>
+            <a
+              href="https://github.com/mystiquemide/qavelys"
+              className="inline-flex min-h-11 items-center font-medium text-fg transition-colors hover:text-brand"
+              target="_blank"
+              rel="noreferrer"
+            >
+              GitHub
+            </a>
+          </nav>
         </div>
-      </div>
-
-      <p className="mt-12 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-fg-muted">
-        <span>Qavelys · Generate once. Serve from B2.</span>
-        <a
-          href="https://github.com/mystiquemide/qavelys"
-          className="font-medium text-fg transition-colors hover:text-brand"
-          target="_blank"
-          rel="noreferrer"
-        >
-          GitHub
-        </a>
-      </p>
-    </section>
+      </section>
+    </footer>
   )
 }

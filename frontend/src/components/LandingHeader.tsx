@@ -138,7 +138,7 @@ export function LandingHeader({ health, onRetryHealth }: Props) {
                 onClick={() => setMenuOpen((o) => !o)}
                 aria-expanded={menuOpen}
                 aria-label={menuOpen ? 'Close' : 'Menu'}
-                className="group flex cursor-pointer items-center gap-3 text-xs font-medium uppercase tracking-tight text-fg transition-opacity duration-300 hover:opacity-70 sm:gap-4"
+                className="group flex min-h-11 cursor-pointer items-center gap-3 text-xs font-medium uppercase tracking-tight text-fg transition-opacity duration-300 hover:opacity-70 sm:gap-4"
               >
                 <span className="relative h-[1em] w-[3.25em] overflow-hidden">
                   <span
@@ -246,28 +246,32 @@ export function LandingHeader({ health, onRetryHealth }: Props) {
                     <p className="text-xs font-medium uppercase tracking-widest text-fg-muted">
                       Status
                     </p>
-                    <button
-                      type="button"
-                      onClick={
-                        health.status === 'unavailable'
-                          ? onRetryHealth
-                          : undefined
-                      }
-                      className="inline-flex items-start gap-2 text-left text-sm text-fg"
-                    >
+                    {health.status === 'unavailable' ? (
+                      <button
+                        type="button"
+                        onClick={onRetryHealth}
+                        className="inline-flex min-h-11 items-start gap-2 text-left text-sm text-fg"
+                      >
+                        <span
+                          className={`mt-1.5 size-2 shrink-0 ${healthColor}`}
+                          aria-hidden
+                        />
+                        <span>
+                          {healthLabel}
+                          <span className="mt-1 block text-fg-muted">
+                            Select to retry
+                          </span>
+                        </span>
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-start gap-2 text-sm text-fg">
                       <span
                         className={`mt-1.5 size-2 shrink-0 ${healthColor}`}
                         aria-hidden
                       />
-                      <span>
                         {healthLabel}
-                        {health.status === 'unavailable' && (
-                          <span className="mt-1 block text-fg-muted">
-                            Tap to retry
-                          </span>
-                        )}
                       </span>
-                    </button>
+                    )}
                   </div>
 
                   <div className="flex flex-col gap-3 lg:hidden">

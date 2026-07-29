@@ -118,7 +118,7 @@ test.describe('Qavelys smoke', () => {
     await expect(page.getByTestId('studio-image')).toHaveCount(0)
     await expect(page.getByTestId('chip-ready-to-generate')).toBeVisible()
     await expect(page.getByTestId('studio-message')).toContainText(
-      /Nothing loaded for this key/i,
+      /Nothing is stored for it yet/i,
     )
     await expect(page.getByTestId('check-cache-btn')).toBeDisabled()
   })
@@ -218,5 +218,62 @@ test.describe('Qavelys smoke', () => {
       clientWidth: document.documentElement.clientWidth,
     }))
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1)
+  })
+
+  test('shared accessibility and trust landmarks are present', async ({
+    page,
+  }) => {
+    await installMockBackend(page)
+
+    for (const path of ['/', '/studio', '/docs']) {
+      await page.goto(path)
+      await expect(page.locator('a[href="#main-content"]')).toHaveText(
+        'Skip to main content',
+      )
+      await expect(page.locator('main#main-content')).toHaveCount(1)
+      await expect(page.getByRole('contentinfo')).toHaveCount(1)
+      await expect(
+        page.getByRole('navigation', { name: 'Footer' }),
+      ).toBeVisible()
+    }
+  })
+
+  test('page titles and unknown routes describe the current screen', async ({
+    page,
+  }) => {
+    await installMockBackend(page)
+
+    await page.goto('/studio')
+    await expect(page).toHaveTitle('Qavelys · Origin Studio')
+
+    await page.goto('/docs')
+    await expect(page).toHaveTitle('Qavelys · Documentation')
+
+    await page.goto('/route-that-does-not-exist')
+    await expect(page).toHaveTitle('Qavelys · Page not found')
+    await expect(
+      page.getByRole('heading', { name: 'This route doesn’t exist.' }),
+    ).toBeVisible()
+  })
+
+  test('generation access and documentation search expose field metadata', async ({
+    page,
+  }) => {
+    await installMockBackend(page, { generationAuthRequired: true })
+    await page.goto('/studio')
+    const accessCode = page.getByLabel('Generation access')
+    await expect(accessCode).toHaveAttribute('name', 'generation-access-code')
+    await expect(accessCode).toHaveAttribute('autocomplete', 'current-password')
+
+    await page.goto('/docs')
+    if ((page.viewportSize()?.width ?? 1280) < 1024) {
+      await page
+        .getByRole('button', { name: 'Browse documentation' })
+        .click()
+    }
+    const search = page.getByRole('searchbox', {
+      name: 'Search documentation',
+    })
+    await expect(search).toHaveAttribute('name', 'documentation-search')
   })
 })

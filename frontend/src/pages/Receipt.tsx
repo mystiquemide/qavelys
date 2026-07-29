@@ -159,8 +159,16 @@ export function Receipt({ runId, health, onRetryHealth }: Props) {
           </div>
         </div>
 
-        {loading && <p className="text-sm text-fg-muted">Loading receipt…</p>}
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {loading && (
+          <p className="text-sm text-fg-muted" role="status">
+            Loading receipt…
+          </p>
+        )}
+        {error && (
+          <p className="text-sm text-danger" role="alert">
+            {error} Return to the studio and choose another run.
+          </p>
+        )}
 
         {imageUrl && (
           <div className="aspect-[16/10] overflow-hidden border-y border-border bg-surface">
@@ -198,14 +206,14 @@ export function Receipt({ runId, health, onRetryHealth }: Props) {
         <div className="flex flex-wrap gap-4 text-sm">
           <Link
             to="/studio"
-            className="font-medium text-brand hover:text-brand-soft"
+            className="inline-flex min-h-11 items-center font-medium text-brand hover:text-brand-soft"
           >
             Back to studio
           </Link>
           {runId && (
             <a
               href={`/judge/${runId}`}
-              className="font-medium text-fg-muted hover:text-fg"
+              className="inline-flex min-h-11 items-center font-medium text-fg-muted hover:text-fg"
             >
               Open run report
             </a>
