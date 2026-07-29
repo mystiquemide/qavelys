@@ -7,7 +7,7 @@ import threading
 import time
 from collections import deque
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -156,11 +156,13 @@ class OriginService:
             raise
 
         asset_sha256 = hashlib.sha256(generated.body).hexdigest()
+        source_entries = self._write_source_records(rule_match, generated)
         receipt_key, receipt_sha256 = self._write_success_receipt(
             final_key,
             rule_match,
             generated,
             asset_sha256,
+            source_entries,
         )
         metadata = {
             "run-id": generated.run_id,
@@ -174,6 +176,12 @@ class OriginService:
             "receipt-key": receipt_key,
             "receipt-sha256": receipt_sha256,
         }
+        if generated.prompt_refinement is not None:
+            metadata["prompt-provider"] = generated.prompt_refinement.provider
+            metadata["prompt-model"] = generated.prompt_refinement.model
+            metadata["prompt-refinement-status"] = (
+                generated.prompt_refinement.status
+            )
         if generated.manifest_key:
             metadata["genblaze-manifest-key"] = generated.manifest_key
         if generated.manifest_sha256:
@@ -268,7 +276,9 @@ class OriginService:
         checks["manifest"] = self._verify_manifest(manifest_key, manifest_hash)
 
         rejects = b2.get("rejects", []) if isinstance(b2, dict) else []
-        checks["rejects"] = self._verify_rejects(rejects)
+        checks["rejects"] = self._verify_hashed_objects(rejects)
+        sources = b2.get("sources", []) if isinstance(b2, dict) else []
+        checks["sources"] = self._verify_hashed_objects(sources)
         return {
             "run_id": run_id,
             "verified": all(checks.values()),
@@ -284,6 +294,7 @@ class OriginService:
         rule_match: RuleMatch,
         generated: GeneratedMedia,
         asset_sha256: str,
+        source_entries: list[dict[str, str]],
     ) -> tuple[str, str]:
         receipt_key = f"receipts/{generated.run_id}.json"
         reject_entries = []
@@ -341,10 +352,15 @@ class OriginService:
                 "manifest_key": generated.manifest_key,
                 "manifest_sha256": generated.manifest_sha256,
             },
+            "prompt_refinement": self._prompt_refinement_payload(
+                rule_match,
+                generated,
+            ),
             "b2": {
                 "final_key": final_key,
                 "rejects": reject_entries,
                 "receipt_key": receipt_key,
+                "sources": source_entries,
             },
             "quality_gate": quality,
             "hashes": {
@@ -382,6 +398,82 @@ class OriginService:
         )
         return receipt_key, receipt_sha256
 
+    def _write_source_records(
+        self,
+        rule_match: RuleMatch,
+        generated: GeneratedMedia,
+    ) -> list[dict[str, str]]:
+        prompt_payload = self._prompt_refinement_payload(rule_match, generated)
+        input_payload = {
+            "schema_version": "1.0",
+            "run_id": generated.run_id,
+            "asset_key": rule_match.key,
+            "captured_at": datetime.now(UTC).isoformat(),
+            "prompt_refinement": prompt_payload,
+        }
+        rule_payload = {
+            "schema_version": "1.0",
+            "run_id": generated.run_id,
+            "rule": asdict(rule_match.rule),
+            "rule_sha256": rule_match.rule_sha256,
+        }
+        return [
+            self._put_source_record(
+                f"sources/{generated.run_id}/input.json",
+                input_payload,
+                generated.run_id,
+                rule_match.key,
+            ),
+            self._put_source_record(
+                f"sources/{generated.run_id}/rule.json",
+                rule_payload,
+                generated.run_id,
+                rule_match.key,
+            ),
+        ]
+
+    def _put_source_record(
+        self,
+        key: str,
+        payload: dict[str, object],
+        run_id: str,
+        asset_key: str,
+    ) -> dict[str, str]:
+        body = _canonical_json(payload)
+        sha256 = hashlib.sha256(body).hexdigest()
+        self.storage.put_object(
+            key,
+            body,
+            content_type="application/json",
+            metadata={
+                "run-id": run_id,
+                "asset-key": asset_key,
+                "source-sha256": sha256,
+                "origin-status": "source",
+            },
+        )
+        return {"key": key, "sha256": sha256}
+
+    def _prompt_refinement_payload(
+        self,
+        rule_match: RuleMatch,
+        generated: GeneratedMedia,
+    ) -> dict[str, object]:
+        refinement = generated.prompt_refinement
+        if refinement is None:
+            return {
+                "original_prompt": rule_match.prompt,
+                "generation_prompt": rule_match.prompt,
+                "status": "passthrough",
+                "provider": "rules",
+                "model": "rules.json",
+                "error_type": "",
+                "request_id": "",
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+            }
+        return asdict(refinement)
+
     def _verify_manifest(self, key: object, expected_hash: object) -> bool:
         if key == "" and expected_hash == "":
             return True
@@ -396,10 +488,10 @@ class OriginService:
             return False
         return manifest.verify() and manifest.canonical_hash == expected_hash
 
-    def _verify_rejects(self, rejects: object) -> bool:
-        if not isinstance(rejects, list):
+    def _verify_hashed_objects(self, entries: object) -> bool:
+        if not isinstance(entries, list):
             return False
-        for item in rejects:
+        for item in entries:
             if not isinstance(item, dict):
                 return False
             key = item.get("key")

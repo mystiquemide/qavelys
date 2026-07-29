@@ -154,6 +154,8 @@ def health() -> dict[str, object]:
             "configured": settings.groq_configured,
             "model": settings.groq_model,
             "api_key_present": settings.groq_api_key_present,
+            "prompt_refinement_enabled": settings.groq_prompt_refinement_enabled,
+            "prompt_refinement_configured": settings.groq_prompt_refinement_configured,
         },
         "origin": {
             "public_base_url": settings.origin_public_base_url,

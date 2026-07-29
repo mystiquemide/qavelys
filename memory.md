@@ -88,6 +88,10 @@ memory.md
 - 2026-07-29: User paused further UI work after the judge proof checkpoint. The uncommitted Task 10 demo page was removed completely, the local UI server was stopped, and the worktree returned to the pushed `e180aed` state before backend hardening continued.
 - 2026-07-29: Backend hardening checkpoint passed with `29 passed in 0.82s`. Added generation-rate enforcement, `429` plus `Retry-After: 60`, proof that B2 hits bypass the generation limit, and a concurrent duplicate-request test proving one generation plus one hit.
 - 2026-07-29: The per-key concurrency test passed 20 consecutive runs. The per-key lock registry now reference-counts active users and removes idle locks, preventing arbitrary requested keys from accumulating permanent in-memory lock entries.
+- 2026-07-29: Groq prompt-refinement tests and B2 source-record tests passed as part of the full backend suite. Result: `31 passed in 0.84s`. Groq success captures structured prompt output and token usage; timeout, quota, provider, or malformed-output failures fall back to the original rule prompt without storing provider error text.
+- 2026-07-29: Live Groq refinement passed with `llama-3.3-70b-versatile`. The bounded check returned a changed generation prompt, a provider request ID, 176 prompt tokens, and 156 completion tokens without exposing prompt or key secrets.
+- 2026-07-29: The complete live backend flow passed for run `6aed7975-1f92-47c2-a065-252e1c8a1b32`: Groq refinement, two Genblaze NVIDIA candidates, one rejected PNG, one promoted PNG, B2 success receipt, second-request `HIT`, and full verification.
+- 2026-07-29: Independent B2 source verification confirmed `sources/6aed7975-1f92-47c2-a065-252e1c8a1b32/input.json` and `rule.json` exist, match their receipt hashes, and carry matching `source-sha256` metadata. `/api/verify` now includes and passes a `sources` integrity check.
 
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
@@ -116,9 +120,12 @@ memory.md
 - 2026-07-29: Task 8 completed. Added canonical success receipts, by-key receipt pointers, receipt SHA-256 metadata on both receipt and final objects, `/api/runs/{run_id}`, and tamper-aware `/api/verify/{run_id}` checks for receipt, final, manifest, and reject integrity.
 - 2026-07-29: Task 9 completed. Added a responsive server-rendered `/judge/{run_id}` proof page driven by live B2 receipt and verification data, with the generated final asset as the primary visual and no separate frontend data store.
 - 2026-07-29: Backend hardening checkpoint completed while Task 10 UI remains paused. The configured `ORIGIN_MAX_GENERATIONS_PER_MINUTE` now applies only to new B2 misses, concurrent duplicate requests remain idempotent, and idle key locks are cleaned up.
+- 2026-07-29: Groq and B2 source-provenance backend checkpoint completed. Groq is accurately implemented as a bounded pre-Genblaze prompt refiner, not mislabeled as a Genblaze provider. Every completed run stores original/refined prompt provenance and the canonical matched rule under `sources/{run_id}/`, and receipt verification covers both source hashes.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
 - Keep Task 10 demo UI paused until the user explicitly resumes frontend work.
-- Continue backend audit and submission-readiness checks that do not require UI changes.
+- Harden receipt and verification failure cases for tampered manifests, rejects, and receipts.
+- Run dependency, secret, and backend security audits.
+- Complete backend operational scripts and accurate API documentation.
 - Document or apply a B2 lifecycle policy for `rejects/` only after explicit approval because it deletes stored objects over time.

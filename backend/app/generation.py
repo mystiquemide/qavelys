@@ -13,6 +13,11 @@ from genblaze_s3 import S3StorageBackend
 from PIL import Image, ImageDraw
 
 from app.config import Settings
+from app.prompting import (
+    PromptRefinement,
+    PromptRefiner,
+    build_prompt_refiner,
+)
 from app.quality import (
     ImageCandidate,
     QualityOutcome,
@@ -34,6 +39,7 @@ class GeneratedMedia:
     winner_candidate_id: str = ""
     reject_keys: tuple[str, ...] = ()
     quality_outcome: QualityOutcome | None = None
+    prompt_refinement: PromptRefinement | None = None
 
 
 class MediaGenerator(Protocol):
@@ -60,7 +66,12 @@ class MediaGenerationError(RuntimeError):
 class GenblazeImageGenerator:
     provider_name = "nvidia-image"
 
-    def __init__(self, settings: Settings, storage: B2StorageClient) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        storage: B2StorageClient,
+        prompt_refiner: PromptRefiner | None = None,
+    ) -> None:
         if not settings.genblaze_configured:
             raise MediaGenerationError(
                 "NVIDIA NIM configuration is incomplete",
@@ -71,9 +82,11 @@ class GenblazeImageGenerator:
             )
         self.settings = settings
         self.storage = storage
+        self.prompt_refiner = prompt_refiner or build_prompt_refiner(settings)
 
     def generate(self, rule_match: RuleMatch) -> GeneratedMedia:
         model = self.settings.genblaze_image_model
+        prompt_refinement = self.prompt_refiner.refine(rule_match)
         backend = S3StorageBackend.for_backblaze(
             self.settings.backblaze_b2_bucket,
             region=self.settings.backblaze_b2_region,
@@ -102,7 +115,7 @@ class GenblazeImageGenerator:
                             output_dir=output_dir,
                         ),
                         model=model,
-                        prompt=rule_match.prompt,
+                        prompt=prompt_refinement.generation_prompt,
                         modality=Modality.IMAGE,
                         width=_dimensions(rule_match)[0],
                         height=_dimensions(rule_match)[1],
@@ -112,6 +125,8 @@ class GenblazeImageGenerator:
                         metadata={
                             "asset_key": rule_match.key,
                             "candidate_id": f"candidate_{candidate_index + 1}",
+                            "prompt_provider": prompt_refinement.provider,
+                            "prompt_refinement_status": prompt_refinement.status,
                             "rule_id": rule_match.rule.id,
                             "rule_sha256": rule_match.rule_sha256,
                         },
@@ -188,6 +203,7 @@ class GenblazeImageGenerator:
             winner_candidate_id=winner.id,
             reject_keys=reject_keys,
             quality_outcome=quality_outcome,
+            prompt_refinement=prompt_refinement,
         )
 
     def _load_candidate(

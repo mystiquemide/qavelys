@@ -2,6 +2,7 @@ boto3==1.43.58
 fastapi==0.116.1
 genblaze==0.4.5
 genblaze-nvidia==0.3.3
+groq==1.6.0
 httpx==0.28.1
 Pillow==11.3.0
 pytest==8.3.5

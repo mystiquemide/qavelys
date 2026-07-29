@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -14,6 +15,7 @@ from app.generation import (
 )
 from app.main import app
 from app.origin import OriginService, get_origin_service
+from app.prompting import PromptRefinement
 from app.rules import RuleEngine
 from app.storage import ObjectInfo, StoredObject
 
@@ -215,6 +217,16 @@ def test_genblaze_evidence_is_stored_on_promoted_asset() -> None:
     assert metadata["quality-reject-count"] == "1"
     assert metadata["receipt-key"] == "receipts/run_genblaze_test.json"
     assert len(metadata["receipt-sha256"]) == 64
+    assert metadata["prompt-provider"] == "groq"
+    assert metadata["prompt-refinement-status"] == "refined"
+    receipt = storage.objects["receipts/run_genblaze_test.json"]
+    receipt_payload = json.loads(receipt.body)
+    assert receipt_payload["prompt_refinement"]["generation_prompt"] == (
+        "Refined production image prompt"
+    )
+    assert len(receipt_payload["b2"]["sources"]) == 2
+    assert "sources/run_genblaze_test/input.json" in storage.objects
+    assert "sources/run_genblaze_test/rule.json" in storage.objects
 
 
 def test_run_receipt_verifies_then_detects_tampered_final_object() -> None:
@@ -228,6 +240,22 @@ def test_run_receipt_verifies_then_detects_tampered_final_object() -> None:
         run_id = generated.headers["x-origin-run-id"]
         receipt = client.get(f"/api/runs/{run_id}")
         verified = client.get(f"/api/verify/{run_id}")
+
+        source_key = receipt.json()["b2"]["sources"][0]["key"]
+        original_source = storage.objects[source_key]
+        storage.put_object(
+            source_key,
+            b"tampered-source",
+            content_type=original_source.info.content_type,
+            metadata=original_source.info.metadata,
+        )
+        source_tampered = client.get(f"/api/verify/{run_id}")
+        storage.put_object(
+            source_key,
+            original_source.body,
+            content_type=original_source.info.content_type,
+            metadata=original_source.info.metadata,
+        )
 
         final_key = "final/demo/verify.png"
         original = storage.objects[final_key]
@@ -250,6 +278,8 @@ def test_run_receipt_verifies_then_detects_tampered_final_object() -> None:
     ]
     assert verified.status_code == 200
     assert verified.json()["verified"] is True
+    assert source_tampered.json()["verified"] is False
+    assert source_tampered.json()["checks"]["sources"] is False
     assert tampered.status_code == 200
     assert tampered.json()["verified"] is False
     assert tampered.json()["checks"]["final_hash"] is False
@@ -312,6 +342,16 @@ class StaticGenblazeGenerator:
             manifest_sha256="a" * 64,
             winner_candidate_id="candidate_2",
             reject_keys=("rejects/run_genblaze_test/candidate_1.png",),
+            prompt_refinement=PromptRefinement(
+                original_prompt="Create demo/evidence.png",
+                generation_prompt="Refined production image prompt",
+                status="refined",
+                provider="groq",
+                model="test-groq-model",
+                request_id="groq-request-test",
+                prompt_tokens=20,
+                completion_tokens=8,
+            ),
         )
 
 

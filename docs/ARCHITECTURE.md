@@ -12,10 +12,11 @@ Core flow:
 4. If found, backend serves or redirects to the B2-backed object and records a cache hit.
 5. If missing, backend resolves a generation rule from `rules.json`.
 6. Backend starts one idempotent run for that key.
-7. Genblaze generates candidates.
-8. Quality gate promotes one candidate and rejects the rest.
-9. Backend writes all artifacts to B2.
-10. `/judge/{run_id}` verifies the stored proof.
+7. Groq refines the rule prompt, with a bounded fallback to the original prompt.
+8. Genblaze generates candidates with NVIDIA NIM.
+9. Quality gate promotes one candidate and rejects the rest.
+10. Backend writes source records and all generation artifacts to B2.
+11. `/api/verify/{run_id}` verifies the stored proof.
 
 Full S3 signature compatibility is stretch only. The hackathon score comes from B2 orchestration, Genblaze usage, production proof, and a clear demo.
 
@@ -26,6 +27,7 @@ Full S3 signature compatibility is stretch only. The hackathon score comes from 
 | Origin API | Handles `/assets/{key}`, miss/hit logic, response shaping | FastAPI |
 | B2 Storage Adapter | B2 S3-compatible `HEAD`, `GET`, `PUT`, metadata, listing | `boto3` S3 client |
 | Rule Engine | Maps requested key to generation intent | JSON rules file |
+| Prompt Refiner | Refines image prompts and falls back without blocking generation | Groq SDK |
 | Run Store | Tracks active/completed runs without a DB | B2 receipts plus in-memory locks |
 | Genblaze Pipeline Adapter | Runs media generation workflow | Genblaze Python SDK |
 | Quality Gate | Scores candidates and selects final output | Deterministic checks plus optional model check |
@@ -52,6 +54,9 @@ B2 HEAD final/product/hero.png
         |
         v
       acquire key lock
+        |
+        v
+      Groq refine prompt
         |
         v
       Genblaze generate candidates
@@ -99,6 +104,9 @@ Required metadata on final objects:
 | `x-amz-meta-genblaze-model` | Provider model slug |
 | `x-amz-meta-genblaze-manifest-key` | Native Genblaze B2 manifest key |
 | `x-amz-meta-genblaze-manifest-sha256` | Canonical Genblaze manifest hash |
+| `x-amz-meta-prompt-provider` | `groq` when refinement was attempted |
+| `x-amz-meta-prompt-model` | Groq model slug |
+| `x-amz-meta-prompt-refinement-status` | `refined`, `fallback`, or `disabled` |
 
 ## 5. Rule Schema
 
@@ -136,45 +144,60 @@ rewritten.
 
 ```json
 {
+  "schema_version": "1.0",
   "run_id": "run_20260729_abc123",
   "asset_key": "product/hero.png",
-  "status": "finalized",
-  "cache": {
-    "first_request_at": "2026-07-29T09:00:00Z",
-    "first_response": "MISS_GENERATED",
-    "latest_hit_at": "2026-07-29T09:01:10Z"
-  },
+  "status": "completed",
   "rule": {
     "id": "product-hero",
-    "sha256": "..."
+    "sha256": "...",
+    "prompt": "Original rendered rule prompt"
+  },
+  "prompt_refinement": {
+    "provider": "groq",
+    "model": "llama-3.3-70b-versatile",
+    "status": "refined",
+    "original_prompt": "...",
+    "generation_prompt": "...",
+    "request_id": "...",
+    "prompt_tokens": 100,
+    "completion_tokens": 80,
+    "error_type": ""
   },
   "genblaze": {
-    "pipeline_id": "...",
-    "providers": ["nvidia"],
-    "models": ["..."],
-    "manifest_b2_key": "manifests/run_20260729_abc123/manifest.json"
+    "provider": "nvidia-image",
+    "model": "black-forest-labs/flux.2-klein-4b",
+    "manifest_key": "genblaze/runs/origin/2026-07-29/run_.../manifest.json",
+    "manifest_sha256": "..."
   },
   "b2": {
-    "source_keys": ["sources/run_20260729_abc123/input.json"],
+    "sources": [
+      {"key": "sources/run_20260729_abc123/input.json", "sha256": "..."},
+      {"key": "sources/run_20260729_abc123/rule.json", "sha256": "..."}
+    ],
     "final_key": "final/product/hero.png",
-    "reject_keys": ["rejects/run_20260729_abc123/candidate_1.png"],
+    "rejects": [
+      {"key": "rejects/run_20260729_abc123/candidate_1.png", "sha256": "..."}
+    ],
     "receipt_key": "receipts/run_20260729_abc123.json"
   },
   "quality_gate": {
-    "winner": "candidate_2",
+    "winner_candidate_id": "candidate_2",
     "rejected": [
       {
         "candidate_id": "candidate_1",
-        "reason": "width below minimum"
+        "reasons": ["not_selected"]
       }
     ]
   },
   "hashes": {
-    "asset_sha256": "...",
-    "receipt_sha256": "..."
+    "asset_sha256": "..."
   }
 }
 ```
+
+The receipt SHA-256 is stored outside the canonical receipt body in B2 object
+metadata and on the final object. This avoids a self-referential hash.
 
 ## 7. API Contract
 

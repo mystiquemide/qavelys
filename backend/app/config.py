@@ -15,10 +15,6 @@ def load_environment() -> None:
     load_dotenv(PROJECT_ROOT / ".env")
 
 
-def _present(name: str) -> bool:
-    return bool(os.getenv(name, "").strip())
-
-
 @dataclass(frozen=True)
 class Settings:
     backblaze_b2_endpoint: str
@@ -35,8 +31,10 @@ class Settings:
     genblaze_image_model: str
     genblaze_timeout_seconds: int
     nvidia_api_key: str = field(repr=False)
-    groq_api_key_present: bool
+    groq_api_key: str = field(repr=False)
     groq_model: str
+    groq_prompt_refinement_enabled: bool
+    groq_timeout_seconds: int
     quality_gate_enable_model_check: bool
     quality_gate_min_width: int
     quality_gate_min_height: int
@@ -74,6 +72,14 @@ class Settings:
     def groq_configured(self) -> bool:
         return self.groq_api_key_present
 
+    @property
+    def groq_api_key_present(self) -> bool:
+        return bool(self.groq_api_key)
+
+    @property
+    def groq_prompt_refinement_configured(self) -> bool:
+        return self.groq_prompt_refinement_enabled and self.groq_configured
+
 
 def get_settings() -> Settings:
     load_environment()
@@ -103,8 +109,14 @@ def get_settings() -> Settings:
         ).strip(),
         genblaze_timeout_seconds=int(os.getenv("GENBLAZE_TIMEOUT_SECONDS", "300")),
         nvidia_api_key=os.getenv("NVIDIA_API_KEY", "").strip(),
-        groq_api_key_present=_present("GROQ_API_KEY"),
+        groq_api_key=os.getenv("GROQ_API_KEY", "").strip(),
         groq_model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip(),
+        groq_prompt_refinement_enabled=os.getenv(
+            "GROQ_PROMPT_REFINEMENT_ENABLED",
+            "true",
+        ).lower()
+        == "true",
+        groq_timeout_seconds=int(os.getenv("GROQ_TIMEOUT_SECONDS", "10")),
         quality_gate_enable_model_check=os.getenv("QUALITY_GATE_ENABLE_MODEL_CHECK", "false").lower()
         == "true",
         quality_gate_min_width=int(os.getenv("QUALITY_GATE_MIN_WIDTH", "1024")),
