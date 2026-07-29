@@ -21,7 +21,7 @@
 - Backend first, frontend last.
 - Checkpoint policy: after every milestone or checkpoint, update `memory.md`, commit, and push to the private GitHub repo.
 - GitHub repo policy: private repository, commits authored by MystiqueMide, no AI co-author metadata.
-- Boilerplate decision: `MystiqueMide/boilerplate-ai-saas` was cloned to a temp directory and inspected. It is Next.js/auth/Prisma/OpenAI/Anthropic heavy, so it will not be imported before backend is working. Reuse only lightweight UI/component patterns later if useful.
+- Boilerplate decision: skipped. User clarified there is no need for boilerplate because this project has a fresh private repo. The fresh repo is the source of truth.
 - Thin full V1: one complete end-to-end journey from missing object request to stored verified media object.
 - Use B2 S3-compatible API for object existence checks, writes, metadata, hierarchy, and retrieval.
 - Use Genblaze for multi-step generation and provider fallback.
@@ -42,6 +42,30 @@
 - Do not push or deploy without explicit approval.
 - Recording tool check: Recordly and CapCut are not installed in this VPS environment as of 2026-07-29. This does not block backend build, but demo recording/editing needs a local/desktop tool path later.
 
+## Project Structure
+```text
+backend/
+  app/
+    config.py
+    main.py
+  tests/
+    test_health.py
+  requirements.txt
+docs/
+  ARCHITECTURE.md
+  DESIGN.md
+  GAP_REVIEW.md
+  PRD.md
+  TASKS.md
+  WIN_PLAN.md
+memory.md
+.env.example
+```
+
+## Verification Log
+- 2026-07-29: Task 2 backend foundation test passed with `PYTHONPATH=backend PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest backend/tests/test_health.py -q`. Result: `1 passed in 0.36s`.
+- 2026-07-29: Task 2 `/health` curl passed against local FastAPI server. Result reported `b2.configured=true`, `genblaze.configured=true`, and `groq.configured=true` with secret-safe presence flags only.
+
 ## Session Log
 - 2026-07-29: Loaded hackathon-master.
 - 2026-07-29: GitHub auth gate passed as mystiquemide.
@@ -56,10 +80,11 @@
 - 2026-07-29: API key checkpoint failed. Required Backblaze B2, Genblaze/GMI, OpenAI, and Anthropic env vars were missing. Build paused at the API key gate.
 - 2026-07-29: User asked why OpenAI/Anthropic were required and replaced them with Groq. Env contract now requires `GROQ_API_KEY` instead of OpenAI/Anthropic.
 - 2026-07-29: API key checkpoint passed. Required Backblaze B2, GMI, and Groq variables are present in `.env.local`. Added `.gitignore` to keep local secrets out of commits.
-- 2026-07-29: Step 5 boilerplate check completed. `boilerplate-ai-saas` inspected in temp. Decision: do not import scaffold before backend, because auth/database/frontend code would add unnecessary scope.
+- 2026-07-29: Step 5 boilerplate check corrected. User clarified not to use boilerplate because the project has a fresh private repo. Decision: no boilerplate import or reuse.
 - 2026-07-29: Step 6 recording tool check completed. Recordly and CapCut are missing in VPS environment. Backend build can proceed, recording path must be handled later.
+- 2026-07-29: Task 2 backend foundation completed. Added FastAPI app, config loader, secret-safe `/health`, requirements, and health test. Verified with pytest and curl.
 
 ## Next Steps
 - Finish naming or use working name under deadline pressure.
 - Get user approval on Phase 2 docs.
-- Build backend first: health, config, B2 adapter, rule engine, origin endpoint.
+- Task 3 next: build B2 storage adapter and verify against Backblaze B2 without leaking secrets.

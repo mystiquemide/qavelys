@@ -1,0 +1,91 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def load_environment() -> None:
+    load_dotenv(PROJECT_ROOT / ".env.local")
+    load_dotenv(PROJECT_ROOT / ".env")
+
+
+def _present(name: str) -> bool:
+    return bool(os.getenv(name, "").strip())
+
+
+@dataclass(frozen=True)
+class Settings:
+    backblaze_b2_endpoint: str
+    backblaze_b2_region: str
+    backblaze_b2_bucket: str
+    backblaze_b2_key_id_present: bool
+    backblaze_b2_application_key_present: bool
+    origin_public_base_url: str
+    origin_allowed_prefixes: tuple[str, ...]
+    origin_rules_path: str
+    origin_max_generations_per_minute: int
+    genblaze_provider_mode: str
+    genblaze_default_image_provider: str
+    gmi_api_key_present: bool
+    groq_api_key_present: bool
+    groq_model: str
+    quality_gate_enable_model_check: bool
+    quality_gate_min_width: int
+    quality_gate_min_height: int
+    quality_gate_max_bytes: int
+
+    @property
+    def b2_configured(self) -> bool:
+        return all(
+            [
+                self.backblaze_b2_endpoint,
+                self.backblaze_b2_region,
+                self.backblaze_b2_bucket,
+                self.backblaze_b2_key_id_present,
+                self.backblaze_b2_application_key_present,
+            ]
+        )
+
+    @property
+    def genblaze_configured(self) -> bool:
+        return self.gmi_api_key_present
+
+    @property
+    def groq_configured(self) -> bool:
+        return self.groq_api_key_present
+
+
+def get_settings() -> Settings:
+    load_environment()
+    allowed_prefixes = tuple(
+        prefix.strip()
+        for prefix in os.getenv("ORIGIN_ALLOWED_PREFIXES", "product/,demo/,social/").split(",")
+        if prefix.strip()
+    )
+    return Settings(
+        backblaze_b2_endpoint=os.getenv("BACKBLAZE_B2_ENDPOINT", "").strip(),
+        backblaze_b2_region=os.getenv("BACKBLAZE_B2_REGION", "").strip(),
+        backblaze_b2_bucket=os.getenv("BACKBLAZE_B2_BUCKET", "").strip(),
+        backblaze_b2_key_id_present=_present("BACKBLAZE_B2_KEY_ID"),
+        backblaze_b2_application_key_present=_present("BACKBLAZE_B2_APPLICATION_KEY"),
+        origin_public_base_url=os.getenv("ORIGIN_PUBLIC_BASE_URL", "http://localhost:8000").strip(),
+        origin_allowed_prefixes=allowed_prefixes,
+        origin_rules_path=os.getenv("ORIGIN_RULES_PATH", "./rules.json").strip(),
+        origin_max_generations_per_minute=int(os.getenv("ORIGIN_MAX_GENERATIONS_PER_MINUTE", "10")),
+        genblaze_provider_mode=os.getenv("GENBLAZE_PROVIDER_MODE", "live").strip(),
+        genblaze_default_image_provider=os.getenv("GENBLAZE_DEFAULT_IMAGE_PROVIDER", "gmi").strip(),
+        gmi_api_key_present=_present("GMI_API_KEY"),
+        groq_api_key_present=_present("GROQ_API_KEY"),
+        groq_model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip(),
+        quality_gate_enable_model_check=os.getenv("QUALITY_GATE_ENABLE_MODEL_CHECK", "false").lower()
+        == "true",
+        quality_gate_min_width=int(os.getenv("QUALITY_GATE_MIN_WIDTH", "1024")),
+        quality_gate_min_height=int(os.getenv("QUALITY_GATE_MIN_HEIGHT", "576")),
+        quality_gate_max_bytes=int(os.getenv("QUALITY_GATE_MAX_BYTES", "5000000")),
+    )
