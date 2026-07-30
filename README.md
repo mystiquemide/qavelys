@@ -5,10 +5,11 @@ built a storage origin where a missing asset key generates itself once, proves
 how it was made, and serves from Backblaze B2 forever after.
 
 [Open Qavelys](https://qavelys.onrender.com) ·
+[Watch the 3-minute demo](https://youtu.be/xQBU2Dqzx5A) ·
 [Inspect a verified run](https://qavelys.onrender.com/reports/9f7a1fb0-03c5-4e37-9976-125545cc83a4) ·
 [Read the docs](https://qavelys.onrender.com/docs)
 
-![Qavelys landing page](docs/screenshots/landing-desktop.png)
+[![Watch the Qavelys demo](docs/video-poster.png)](https://youtu.be/xQBU2Dqzx5A)
 
 ## The story
 
@@ -99,6 +100,8 @@ command below.
 | Integrity checks | 9/9 pass, see [Production Validation](docs/PRODUCTION_VALIDATION.md) |
 
 ### Product screens
+
+![Qavelys landing page](docs/screenshots/landing-desktop.png)
 
 ![Qavelys Origin Studio showing a B2 cache hit](docs/screenshots/studio-cache-hit-desktop.png)
 
